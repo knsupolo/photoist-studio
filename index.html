@@ -5,9 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>포토이스트 (Photoist) Studio Pro v17.4 Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 버전 고정: @latest는 새 버전이 나오면 갑자기 아이콘·차트가 깨질 수 있음 -->
+  <script src="https://unpkg.com/lucide@1.69.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
+
+  <!-- 첫 화면 입장 비밀번호 잠금 (app.js보다 먼저) -->
+  <script>
+    window.LOCK_CONFIG = {
+      appName: '포토이스트 스튜디오',
+      emoji: '🖼️',
+      accent: '#e11d48',
+      storageKey: 'photoist_studio_lock_v1',
+      hasAdmin: true,
+      // 포토 공용 서버(GAS) 주소 — app.js의 GOOGLE_DB_URL과 같아야 함
+      gasUrl: 'https://script.google.com/macros/s/AKfycbw1fjoUYoKQOHNNatPY_8q8X-1ogUV7iaFsIMpYioStlVX1SZK9hYiY32P-bGv7GUVoBw/exec',
+      // 회원 입장권: 로그인할 때 서버가 준 값을 lock.js가 요청에 붙임
+      memberToken: function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('chueok_auth_session') || 'null');
+          return (s && s.token) || '';
+        } catch (e) { return ''; }
+      },
+      onMemberExpired: function () {
+        if (window.handleMemberSessionExpired) window.handleMemberSessionExpired();
+      }
+    };
+  </script>
+  <script src="lock.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-white text-slate-900 h-screen w-screen overflow-hidden flex flex-col antialiased select-none">
@@ -936,6 +961,12 @@
         <button onclick="switchAdminTab('theme')" id="tabBtnTheme" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">🎨 UI 테마</button>
         <button onclick="switchAdminTab('notices')" id="tabBtnNotices" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">📢 공지 관리</button>
         <button onclick="switchAdminTab('reviews')" id="tabBtnReviews" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">💬 후기 관리</button>
+      </div>
+
+      <!-- 잠금 설정: 입장·관리자 비밀번호 바꾸기 / 관리자 모드 잠그기 -->
+      <div class="grid grid-cols-2 gap-2 px-5 py-2 bg-white border-b border-slate-200 shrink-0">
+        <button type="button" onclick="window.Lock && Lock.openSettings()" class="min-h-[44px] bg-white border border-slate-300 text-slate-700 font-bold text-xs rounded-xl">🔒 비밀번호 설정</button>
+        <button type="button" onclick="lockAdminAndClose()" class="min-h-[44px] bg-slate-900 text-white font-bold text-xs rounded-xl">🛡️ 관리자 모드 잠그기</button>
       </div>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-5 touch-scroll bg-slate-50 text-slate-800">
