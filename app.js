@@ -1,9 +1,17 @@
 /**
- * 포토이스트 (Photoist) Studio Pro v17.4 Pro [1편 / 전반부]
+ * 포토이스트 (Photoist) Studio Pro v17.5 [1편 / 전반부]
+ *
+ * [v17.5 보안 업그레이드 — 2026-11-28, Claude]
+ * - 첫 화면 입장 비밀번호 잠금(lock.js). 서버 요청마다 입장권 자동 첨부
+ * - 코드에 적혀 있던 관리자 계정(아이디·비밀번호·생년월일) 삭제 → 서버가 확인하는 관리자 비밀번호
+ * - 회원 기능(내 갤러리·사진 삭제·테마)은 서버가 "회원 입장권"으로 본인을 확인 (남의 사진 삭제 불가)
+ * - 회원 비밀번호 직접 재설정은 관리자만 (이름·생일·이메일만으로 남의 계정을 바꾸는 것 방지)
+ * - 방문 통계용 GPS 위치 요청 삭제 (실제로 쓰지 않는데 위치 권한을 물어봤음)
+ * - 기기 갤러리 저장 공간이 꽉 차도 오류 없이 오래된 사진부터 정리
  */
 
 const GOOGLE_DB_URL = "https://script.google.com/macros/s/AKfycbw1fjoUYoKQOHNNatPY_8q8X-1ogUV7iaFsIMpYioStlVX1SZK9hYiY32P-bGv7GUVoBw/exec";
-const APP_VERSION = "v17.4 Pro";
+const APP_VERSION = "v17.5";
 const MAX_GALLERY_SLOTS = 10;
 
 function getFormattedTodayDate() {
@@ -14,6 +22,22 @@ function getFormattedTodayDate() {
 function escapeHtml(str) {
   if (!str) return "";
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// 기기 저장(localStorage)이 꽉 차면 오래된 사진(배열 끝)부터 빼면서 다시 저장
+function safeSetLocalJSON(key, list) {
+  const arr = Array.isArray(list) ? list.slice() : list;
+  for (let i = 0; i < 30; i++) {
+    try {
+      localStorage.setItem(key, JSON.stringify(arr));
+      return true;
+    } catch (e) {
+      if (!Array.isArray(arr) || arr.length === 0) break;
+      arr.pop();
+    }
+  }
+  console.warn('기기 저장 공간 부족: ' + key);
+  return false;
 }
 
 function extractPureBase64(dataUrl) {
@@ -250,6 +274,13 @@ function updateDynamicViewportHeight() {
 }
 
 async function initUserLocationEngine() {
+  // 방문 통계에는 위치가 필요 없으므로 GPS 권한을 묻지 않음 (개인정보 보호)
+  userLocationCache = { location: "미수집", isGps: false };
+  sendVisitTelemetry();
+}
+
+// (예전 GPS 위치 수집 코드 — 쓰지 않음)
+async function initUserLocationEngineLegacyUnused() {
   if ("geolocation" in navigator) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -439,23 +470,8 @@ async function processLogin() {
   const pw = pwInput ? pwInput.value : '';
   if (!id || !pw) { alert("아이디와 비밀번호를 입력해주세요."); return; }
 
-  if (id === 'knsupolo' && pw === '0000') {
-    appState.isAdmin = true;
-    const adminUser = {
-      name: "최고관리자",
-      userId: 'knsupolo',
-      dob: '000000',
-      gender: 'M',
-      email: 'admin@chueok.com',
-      isAdmin: true,
-      totalShots: 999
-    };
-    applyUserLoginSuccess(adminUser, 'master-admin-token-' + Date.now());
-    closeAuthModal();
-    alert("👑 최고 관리자(knsupolo) 계정으로 로그인되었습니다!");
-    openAdminDashboard();
-    return;
-  }
+  // 예전에 여기 있던 관리자 아이디·비밀번호는 GitHub에 공개되어 삭제함.
+  // 관리자 기능은 상단 ⚙️ 버튼 → 관리자 비밀번호(서버 확인)로 들어감.
 
   try {
     const res = await fetch(GOOGLE_DB_URL, {
@@ -464,7 +480,7 @@ async function processLogin() {
       body: JSON.stringify({ action: 'LOGIN', userId: id, userPw: pw })
     });
     const data = await res.json();
-    if (data.success) {
+    if (data.success && data.sessionToken) {
       applyUserLoginSuccess(data.user, data.sessionToken);
       closeAuthModal();
       alert(`환영합니다, ${data.user.name || data.user.userId}님! 💖`);
@@ -506,7 +522,6 @@ function checkAutoLoginSessionLegacyUnused() {
     if (payload.expiresAt && Date.now() < payload.expiresAt && payload.user) {
       appState.currentUser = payload.user;
       appState.isRegisteredUser = true;
-      if (payload.user.userId === 'knsupolo') appState.isAdmin = true;
       updateUserHeaderUI();
       loadUserSavedTheme();
     } else {
@@ -541,11 +556,23 @@ function updateUserHeaderUI() {
   }
 }
 
+// 서버가 "회원 로그인 만료"라고 하면 lock.js가 부름: 조용히 로그아웃 처리
+function handleMemberSessionExpired() {
+  if (!appState.currentUser) return;
+  appState.currentUser = null;
+  appState.isRegisteredUser = false;
+  try { localStorage.removeItem('chueok_auth_session'); } catch (e) {}
+  updateUserHeaderUI();
+  alert("회원 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+}
+window.handleMemberSessionExpired = handleMemberSessionExpired;
+
 function processLogout() {
   if (!confirm("로그아웃 하시겠습니까?")) return;
   appState.currentUser = null;
   appState.isRegisteredUser = false;
   appState.isAdmin = false;
+  if (window.Lock) Lock.clearAdmin();
   localStorage.removeItem('chueok_auth_session');
   updateUserHeaderUI();
   alert("정상적으로 로그아웃되었습니다.");
@@ -614,6 +641,10 @@ async function processResetPasswordDirect() {
       })
     });
     const data = await res.json();
+    if (data.code === 'ADMIN') {
+      alert("보안을 위해 비밀번호 재설정은 관리자만 할 수 있습니다. 관리자에게 요청해 주세요.");
+      return;
+    }
     alert(data.message || (data.success ? "비밀번호가 성공적으로 변경되었습니다!" : "비밀번호 변경 실패"));
     if (data.success) {
       switchAuthTab('login');
@@ -889,7 +920,7 @@ async function togglePhotoFavoriteStatus(photoId) {
     }
   }
 
-  localStorage.setItem('photoist_favorite_vault', JSON.stringify(favVault));
+  safeSetLocalJSON('photoist_favorite_vault', favVault);
   renderFilteredGalleryGrid();
 
   if (appState.isRegisteredUser && appState.currentUser) {
@@ -912,8 +943,8 @@ async function deleteGalleryPhotoItem(photoId) {
   localArchive = localArchive.filter(p => p.id !== photoId);
   favVault = favVault.filter(p => p.id !== photoId);
 
-  localStorage.setItem('chueok_local_gallery', JSON.stringify(localArchive));
-  localStorage.setItem('photoist_favorite_vault', JSON.stringify(favVault));
+  safeSetLocalJSON('chueok_local_gallery', localArchive);
+  safeSetLocalJSON('photoist_favorite_vault', favVault);
 
   cachedUserGalleryPhotos = cachedUserGalleryPhotos.filter(p => p.id !== photoId);
   renderFilteredGalleryGrid();
@@ -2814,13 +2845,13 @@ async function autoArchiveToCloudQuietly(canvas, isFav = false) {
 
     if (isFav) {
       favVault.unshift(localEntry);
-      localStorage.setItem('photoist_favorite_vault', JSON.stringify(favVault));
+      safeSetLocalJSON('photoist_favorite_vault', favVault);
     } else {
       if (localArchive.length >= MAX_GALLERY_SLOTS) {
         localArchive.pop();
       }
       localArchive.unshift(localEntry);
-      localStorage.setItem('chueok_local_gallery', JSON.stringify(localArchive));
+      safeSetLocalJSON('chueok_local_gallery', localArchive);
     }
 
     if (appState.isRegisteredUser && appState.currentUser) {
@@ -2857,7 +2888,7 @@ async function toggleFavoriteStrip() {
     if (appState.currentPhotoId) {
       let favVault = JSON.parse(localStorage.getItem('photoist_favorite_vault') || '[]');
       favVault = favVault.filter(p => p.id !== appState.currentPhotoId);
-      localStorage.setItem('photoist_favorite_vault', JSON.stringify(favVault));
+      safeSetLocalJSON('photoist_favorite_vault', favVault);
     }
   }
 }
@@ -3601,21 +3632,24 @@ async function sendCustomerBotMessage() {
   }, 400);
 }
 
+// 관리자 비밀번호는 lock.js 창에서 입력 → 서버가 확인 (처음이면 만들기 창)
+// (예전 코드에 적혀 있던 고정 비밀번호는 삭제)
 function promptAdminMode(e) {
   if (e && e.preventDefault) { e.preventDefault(); e.stopPropagation(); }
-
-  if (appState.isAdmin && appState.currentUser && appState.currentUser.userId === 'knsupolo') {
-    openAdminDashboard();
-    return;
-  }
-
-  const pw = prompt("관리자 비밀번호를 입력하세요:");
-  if (pw === "0000") {
+  if (!window.Lock) { alert("잠금 부품(lock.js)을 불러오지 못했습니다. 새로고침해 주세요."); return; }
+  Lock.requireAdmin().then(ok => {
+    if (!ok) return;
     appState.isAdmin = true;
     openAdminDashboard();
-  } else if (pw !== null) {
-    alert("비밀번호가 올바르지 않습니다.");
-  }
+  });
+}
+
+// 관리자 모드 잠그기 (공용 기기에 관리자 권한이 남지 않게)
+function lockAdminAndClose() {
+  if (window.Lock) Lock.clearAdmin();
+  appState.isAdmin = false;
+  closeAdminDashboard();
+  alert("관리자 모드를 잠갔습니다.");
 }
 
 function openAdminDashboard() {
