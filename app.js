@@ -305,7 +305,14 @@ async function sendVisitTelemetry() {
 // ========================================================
 // 3. 회원 인증 & 계정 복구
 // ========================================================
+// [2026-12-01] 회원가입·로그인 기능 삭제: 누구나 회원 기능(내 갤러리·찜·테마)을 바로 사용.
+// 예전 코드가 로그인 창을 부르면 대신 '내 갤러리'를 연다.
 function openAuthModal(tab = 'login') {
+  openMyGalleryModal();
+}
+
+// (예전 로그인 창 — 쓰지 않음)
+function openAuthModalLegacyUnused(tab = 'login') {
   const modal = document.getElementById('authModal');
   if (!modal) return;
   modal.classList.remove('hidden');
@@ -483,7 +490,15 @@ function applyUserLoginSuccess(user, token) {
   updateUserHeaderUI();
 }
 
+// 회원 기능 삭제: 예전에 저장된 로그인 정보는 지우고, 테마·갤러리는 이 기기에 저장된 것을 그대로 씀
 function checkAutoLoginSession() {
+  try { localStorage.removeItem('chueok_auth_session'); } catch (e) {}
+  appState.currentUser = null;
+  appState.isRegisteredUser = false;
+}
+
+// (예전 자동 로그인 — 쓰지 않음)
+function checkAutoLoginSessionLegacyUnused() {
   const saved = localStorage.getItem('chueok_auth_session');
   if (!saved) return;
   try {
@@ -614,8 +629,9 @@ async function processResetPasswordDirect() {
 // 4. 마이페이지 (내 정보 관리 센터)
 // ========================================================
 function openMyProfileModal() {
+  // 회원 기능 삭제: 마이페이지 대신 내 갤러리를 연다
   if (!appState.isRegisteredUser || !appState.currentUser) {
-    openAuthModal('login');
+    openMyGalleryModal();
     return;
   }
   const modal = document.getElementById('myProfileModal');
@@ -767,6 +783,12 @@ async function openMyGalleryModal() {
   const combined = [...localFavVault, ...localArchive.filter(p => !localFavVault.some(f => f.id === p.id))];
   cachedUserGalleryPhotos = combined;
   renderFilteredGalleryGrid();
+
+  // 이 기기에 보관된 사진 수 표시 (회원 서버 갤러리 대신)
+  const localStats = document.getElementById('memberArchiveStatsText');
+  if (localStats) {
+    localStats.textContent = `이 기기에 ${combined.length}장 보관 • 찜한 사진 ${localFavVault.length}장`;
+  }
 
   if (appState.isRegisteredUser && appState.currentUser) {
     try {
