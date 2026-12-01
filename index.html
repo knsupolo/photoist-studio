@@ -3,770 +3,1008 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Photoist Pro v1.4</title>
-  
-  <!-- TailwindCSS & Icons & Libraries -->
+  <title>포토이스트 (Photoist) Studio Pro v17.4 Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  
-  <!-- Custom Stylesheet -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-[#F8FAFC] text-slate-900 flex flex-col h-[100dvh] overflow-hidden antialiased">
+<body class="bg-white text-slate-900 h-screen w-screen overflow-hidden flex flex-col antialiased select-none">
+  <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" onchange="handleGalleryUpload(event)">
 
-  <!-- ========================================== -->
-  <!-- 0. 글로벌 헤더 (v1.4 승격 & 후기 목록 열람) -->
-  <!-- ========================================== -->
-  <header id="mainHeader" class="shrink-0 z-40 px-4 py-2.5 flex items-center justify-between safe-top-padding shadow-xs">
-    <div id="adminTriggerLogo" class="flex items-center space-x-2 p-1 rounded-xl" title="5초 동안 길게 누르면 관리자 모드로 진입합니다">
-      <div id="adminProgressRing"></div>
-      <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
-      <h1 class="text-sm md:text-base font-black tracking-tight flex items-center gap-1.5 cursor-pointer">
-        <span class="tracking-tighter">photoist</span>
-        <span class="text-rose-500 font-black">PRO</span>
-        <span class="text-[10px] bg-slate-900 text-white font-extrabold px-1.5 py-0.5 rounded">v1.4</span>
-      </h1>
+  <!-- 카메라 회전 안내 오버레이 -->
+  <div id="orientationWarningOverlay" class="hidden fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white">
+    <button onclick="dismissOrientationWarning()" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-black/60 text-white flex items-center justify-center active:scale-90 transition">
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <div class="w-16 h-16 rounded-full bg-rose-500/30 flex items-center justify-center mb-4 animate-bounce border border-rose-400">
+      <i id="orientationIcon" data-lucide="rotate-ccw" class="w-8 h-8 text-theme"></i>
     </div>
-    
-    <div class="flex items-center space-x-1.5">
-      <button type="button" onclick="returnToHome()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-2.5 py-1.5 rounded-xl border border-slate-200 transition flex items-center gap-1">
-        <i data-lucide="home" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">홈으로</span>
-      </button>
+    <h3 id="orientationTitle" class="text-lg font-black tracking-tight mb-1 drop-shadow">카메라를 돌려주세요!</h3>
+    <p id="orientationDesc" class="text-xs text-slate-100 leading-relaxed max-w-xs drop-shadow">
+      선택하신 규격에 맞게 기기를 회전하시면 카운트다운이 자동으로 재개됩니다.
+    </p>
+  </div>
 
-      <button type="button" onclick="openPublicReviewsModal()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-2.5 py-1.5 rounded-xl border border-rose-200 transition flex items-center gap-1">
-        <i data-lucide="star" class="w-3.5 h-3.5 fill-rose-500"></i>
-        <span>후기</span>
-      </button>
-
-      <button type="button" onclick="openSettingsModal()" class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition" title="설정">
-        <i data-lucide="settings" class="w-4 h-4"></i>
-      </button>
-    </div>
-  </header>
-
-  <!-- ========================================== -->
-  <!-- 1. 메인 홈 화면 (중복 버튼 완전 제거 & 카드 3종 중심) -->
-  <!-- ========================================== -->
-  <main id="screenHome" class="flex-1 flex flex-col justify-between p-4 md:p-6 max-w-xl mx-auto w-full overflow-y-auto no-scrollbar safe-bottom-padding">
-    <div class="text-center pt-2 pb-3">
-      <span class="text-[11px] uppercase tracking-widest text-rose-500 font-extrabold mb-1 block">Authentic Moving Studio</span>
-      <h2 class="text-2xl md:text-3xl font-black tracking-tight">Photoist Pro (포토이스트 프로)</h2>
-      <p class="text-xs text-slate-500 mt-1 font-medium">와이드 가로 화각으로 여유롭게 담는 프리미엄 무빙 스튜디오</p>
-      
-      <div id="homeNoticeBanner" class="hidden mt-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold flex items-center justify-between">
-        <div class="flex items-center gap-2 truncate">
-          <i data-lucide="megaphone" class="w-3.5 h-3.5 shrink-0 text-rose-500"></i>
-          <span id="homeNoticeText" class="truncate">공지사항이 표시됩니다.</span>
+  <!-- 화면 1: 메인 홈 -->
+  <main id="screenHome" class="absolute inset-0 z-10 w-full flex flex-col bg-white overflow-hidden">
+    <div class="max-w-md w-full mx-auto flex flex-col h-full px-4 py-3 justify-between relative">
+      <header class="shrink-0 flex items-center justify-between py-2 border-b border-slate-100">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-theme flex items-center justify-center shadow-md">
+            <i data-lucide="camera" class="w-4 h-4 text-white"></i>
+          </div>
+          <div class="flex items-center space-x-1.5">
+            <span class="text-xl font-black tracking-tight text-slate-900">포토이스트</span>
+            <span class="bg-rose-500 text-white text-[11px] font-black px-1.5 py-0.5 rounded shadow-sm">Pro</span>
+            <span id="appVersionBadge" class="text-xs text-theme font-extrabold tracking-tighter">v17.4 Pro</span>
+          </div>
         </div>
-        <button type="button" onclick="dismissHomeNotice()" class="text-rose-400 hover:text-rose-700 p-0.5"><i data-lucide="x" class="w-3 h-3"></i></button>
+
+        <div class="flex items-center space-x-1.5">
+          <div id="userStatusContainer" class="flex items-center space-x-1">
+            <button onclick="openAuthModal('login')" id="btnHeaderLogin" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black px-2 py-1 rounded-full active:scale-95 transition">
+              로그인
+            </button>
+            <button onclick="openAuthModal('register')" id="btnHeaderRegister" class="bg-theme hover:bg-theme text-white text-[10px] font-black px-2.5 py-1 rounded-full active:scale-95 transition shadow-xs flex items-center space-x-1">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              <span>회원가입</span>
+            </button>
+            <div id="userProfileBadge" class="hidden items-center space-x-1 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full cursor-pointer hover:bg-rose-100 active:scale-95 transition" onclick="openMyProfileModal()">
+              <span class="w-1.5 h-1.5 rounded-full bg-theme animate-ping"></span>
+              <span id="userProfileName" class="text-[10px] font-black text-theme truncate max-w-[65px]">회원</span>
+              <span class="text-[9px] bg-theme text-white px-1.5 py-0.5 rounded-full font-bold ml-0.5">MY</span>
+            </div>
+          </div>
+          <button onclick="promptAdminMode(event)" class="p-1 text-slate-400 hover:text-slate-700 active:scale-90 transition" title="관리자 설정">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- 세션 복구 배너 -->
+      <div id="sessionRestoreBanner" class="hidden shrink-0 mt-2 p-2.5 bg-gradient-to-r from-amber-500 to-rose-500 text-white rounded-2xl shadow-md flex items-center justify-between">
+        <div class="flex items-center space-x-2 text-xs font-bold truncate">
+          <i data-lucide="sparkles" class="w-4 h-4 shrink-0 animate-spin"></i>
+          <span class="truncate">작업 중이던 사진이 있습니다!</span>
+        </div>
+        <button onclick="restorePreviousSession()" class="bg-white text-rose-600 font-black px-2.5 py-1 rounded-xl text-[10px] shrink-0 active:scale-95 shadow">
+          이어서 편집 ➔
+        </button>
       </div>
-    </div>
 
-    <!-- 카드 3종 배치 (하단 중복 입장 버튼 영구 삭제) -->
-    <div class="grid grid-cols-2 gap-3 my-auto">
-      <button type="button" onclick="startCameraSession()" class="flex flex-col items-center justify-center p-5 bg-white rounded-3xl border-2 border-slate-200/90 hover:border-rose-500 active:scale-98 shadow-sm hover:shadow-md transition text-center group">
-        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center mb-3 group-hover:scale-110 transition">
-          <i data-lucide="camera" class="w-6 h-6"></i>
+      <!-- 공지사항 -->
+      <div id="mainNoticeArea" class="shrink-0 mt-2 hidden bg-theme-light border border-rose-200 rounded-2xl p-2.5 shadow-sm">
+        <div class="flex justify-between items-center mb-1">
+          <h3 class="text-xs font-black text-theme flex items-center">
+            <i data-lucide="bell" class="w-3.5 h-3.5 mr-1"></i> 공지사항
+          </h3>
+          <span class="text-[10px] text-slate-400 font-bold">LIVE</span>
         </div>
-        <span class="text-sm font-black">가로 촬영 시작</span>
-        <span class="text-[11px] text-slate-400 mt-0.5">대기실에서 구도 확인</span>
-      </button>
-
-      <label class="flex flex-col items-center justify-center p-5 bg-white rounded-3xl border-2 border-slate-200/90 hover:border-slate-400 active:scale-98 shadow-sm hover:shadow-md transition text-center cursor-pointer group">
-        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mb-3 group-hover:scale-110 transition">
-          <i data-lucide="image-plus" class="w-6 h-6"></i>
-        </div>
-        <span class="text-sm font-black">앨범 사진</span>
-        <span class="text-[11px] text-slate-400 mt-0.5">내 사진으로 프레임 제작</span>
-        <input type="file" id="albumFileInput" accept="image/*" multiple class="hidden" onchange="handleAlbumUpload(event)">
-      </label>
-
-      <div class="col-span-2 flex flex-col items-center justify-center p-4 bg-white rounded-3xl border-2 border-slate-200/90 shadow-sm text-center">
-        <div class="flex items-center gap-2 mb-2">
-          <i data-lucide="timer" class="w-4 h-4 text-amber-500"></i>
-          <span class="text-xs font-black">촬영 셔터 간격</span>
-        </div>
-        <div class="flex items-center gap-2 w-full max-w-xs">
-          <button type="button" onclick="selectInterval(4, this)" class="interval-chip flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 transition">4초</button>
-          <button type="button" onclick="selectInterval(6, this)" class="interval-chip flex-1 py-2 rounded-xl text-xs font-black bg-slate-900 text-white shadow-xs transition">6초</button>
-          <button type="button" onclick="selectInterval(8, this)" class="interval-chip flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 transition">8초</button>
-        </div>
+        <div id="noticeListContainer" class="space-y-1"></div>
       </div>
-    </div>
 
-    <!-- 하단 고객센터 안내 푸터 -->
-    <div class="pt-4 border-t border-slate-200/60 text-center">
-      <p class="text-[11px] text-slate-400 font-medium">
-        문의 및 피드백 : <a href="mailto:knsupolo@gmail.com" class="text-slate-600 font-bold hover:underline">knsupolo@gmail.com</a>
-      </p>
+      <!-- 촬영 모드 선택 -->
+      <section class="flex-1 flex flex-col justify-center my-auto space-y-3 w-full max-w-sm mx-auto">
+        <div class="text-center space-y-0.5">
+          <h3 class="text-sm font-black text-slate-900">촬영할 사진 모드를 선택해 주세요</h3>
+          <p class="text-[11px] text-slate-500">대기실에서 구도를 확인한 후 촬영을 시작합니다</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 w-full">
+          <button onclick="startSession('strip')" class="bg-gradient-to-b from-rose-50 to-white hover:from-rose-100 border-2 border-theme p-4 rounded-3xl shadow-md flex flex-col items-center justify-between text-center h-48 active:scale-[0.97] transition group">
+            <div class="w-8 h-8 rounded-xl bg-theme text-white flex items-center justify-center shadow-sm group-hover:scale-110 transition">
+              <i data-lucide="smartphone" class="w-4 h-4 rotate-90"></i>
+            </div>
+            <div>
+              <span class="bg-rose-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full">가로 촬영 모드</span>
+              <h4 class="font-black text-sm text-slate-900 mt-1">세로 스트립형</h4>
+              <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">1×4 / 1×5 / 1×6<br><b class="text-theme">단체·상반신 추천</b></p>
+            </div>
+            <div class="w-20 h-6 bg-slate-900 rounded-md border border-slate-700 flex items-center justify-center text-[9px] font-mono text-white/80 font-bold">
+              1200×3600~
+            </div>
+          </button>
+
+          <button onclick="startSession('grid')" class="bg-gradient-to-b from-indigo-50 to-white hover:from-indigo-100 border-2 border-indigo-500 p-4 rounded-3xl shadow-md flex flex-col items-center justify-between text-center h-48 active:scale-[0.97] transition group">
+            <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm group-hover:scale-110 transition">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <span class="bg-indigo-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full">세로 촬영 모드</span>
+              <h4 class="font-black text-sm text-slate-900 mt-1">2×2 엽서형</h4>
+              <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">4×6 정통 인화지<br><b class="text-indigo-600">1~3인 포토카드</b></p>
+            </div>
+            <div class="w-20 h-6 bg-indigo-950 rounded-md border border-indigo-700 flex items-center justify-center text-[9px] font-mono text-white/80 font-bold">
+              1800×2700
+            </div>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1 w-full">
+          <button onclick="triggerGalleryUpload()" class="flex-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 py-2.5 px-3 rounded-2xl flex items-center justify-center space-x-2 text-xs font-bold active:scale-95 transition shadow-2xs">
+            <i data-lucide="folder-open" class="w-4 h-4 text-theme"></i>
+            <span>앨범 사진 불러오기</span>
+          </button>
+
+          <div class="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-2xl flex items-center space-x-1.5 text-xs">
+            <i data-lucide="timer" class="w-3.5 h-3.5 text-theme"></i>
+            <span class="text-[10px] font-bold text-slate-500">간격</span>
+            <div class="flex items-center space-x-1">
+              <button onclick="setTimerSec(4, this)" class="timer-chip bg-white border border-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[10px]">4초</button>
+              <button onclick="setTimerSec(6, this)" class="timer-chip bg-theme text-white font-bold px-1.5 py-0.5 rounded text-[10px] shadow-xs">6초</button>
+              <button onclick="setTimerSec(8, this)" class="timer-chip bg-white border border-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded text-[10px]">8초</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 하단 메뉴 -->
+      <div class="shrink-0 space-y-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center gap-1.5">
+          <button onclick="showScreen('screenBoard')" class="flex-1 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 p-2 rounded-2xl shadow-xs flex items-center space-x-2 active:scale-[0.98] transition">
+            <div class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <i data-lucide="star" class="w-3.5 h-3.5"></i>
+            </div>
+            <div class="text-left overflow-hidden">
+              <h4 class="font-bold text-xs text-slate-900 truncate">이용 후기</h4>
+              <p class="text-[9px] text-slate-400 truncate">별점 & 소감</p>
+            </div>
+          </button>
+
+          <button onclick="openCustomerBotModal()" class="flex-1 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 p-2 rounded-2xl shadow-xs flex items-center space-x-2 active:scale-[0.98] transition">
+            <div class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+            </div>
+            <div class="text-left overflow-hidden">
+              <h4 class="font-bold text-xs text-slate-900 truncate">고객소리함</h4>
+              <p class="text-[9px] text-slate-400 truncate">문의 & 접수</p>
+            </div>
+          </button>
+
+          <button onclick="openMainShareModal()" class="w-12 h-[46px] bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-xs active:scale-95 transition" title="앱 공유 센터">
+            <i data-lucide="share-2" class="w-4 h-4 text-theme mb-0.5"></i>
+            <span class="text-[8px] font-black text-slate-600">공유</span>
+          </button>
+        </div>
+
+        <footer class="text-center text-[10px] text-slate-400 pb-0.5">
+          포토이스트 (Photoist) Studio Pro v17.4 Pro
+        </footer>
+      </div>
     </div>
   </main>
 
-  <!-- ========================================== -->
-  <!-- 2. 풀스크린 카메라 촬영 화면 (아이패드 광각 & 6구 슬롯) -->
-  <!-- ========================================== -->
-  <section id="screenCapture" class="hidden flex-1 relative w-full h-full overflow-hidden bg-black flex flex-col items-center justify-between">
-    <div class="camera-fullscreen-viewport">
-      <video id="cameraVideo" autoplay playsinline muted class="camera-stream-video mirror fov-wide"></video>
-      <canvas id="hiddenCaptureCanvas" class="hidden"></canvas>
-      
-      <div id="flashEffectLayer" class="absolute inset-0 bg-white opacity-0 pointer-events-none z-30"></div>
-
-      <div id="countdownBox" class="hidden absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
-        <span id="countdownText" class="text-8xl md:text-9xl font-black stroke-countdown">6</span>
-      </div>
-
-      <div class="absolute top-4 left-4 right-4 flex items-center justify-between z-20 pointer-events-auto">
-        <span id="poseRecommendBadge" class="bg-black/75 text-white text-xs font-bold px-3.5 py-1.5 rounded-full border border-white/20 shadow-md">
-          거울을 보고 포즈를 준비해 보세요!
-        </span>
-
-        <div class="flex items-center bg-black/75 p-0.5 rounded-full border border-white/20 shadow-md">
-          <button type="button" id="btnFovWide" onclick="setCameraFov('wide')" class="text-[11px] bg-white text-black font-black px-2.5 py-1 rounded-full shadow transition">0.5x 광각</button>
-          <button type="button" id="btnFovNormal" onclick="setCameraFov('normal')" class="text-[11px] text-slate-300 font-bold px-2.5 py-1 rounded-full transition">1.0x 표준</button>
-        </div>
-      </div>
-
-      <div id="gyroOrientationWarning" class="hidden absolute inset-0 bg-black/95 z-40 flex flex-col items-center justify-center p-6 text-center text-white">
-        <div class="p-5 rounded-full bg-rose-500/20 text-rose-500 mb-4 animate-bounce">
-          <i data-lucide="smartphone" class="w-10 h-10 rotate-90"></i>
-        </div>
-        <h3 class="text-lg font-black">기기를 가로로 회전해 주세요!</h3>
-        <p class="text-xs text-slate-300 mt-1.5 max-w-xs">Photoist Pro는 넓은 화각의 가로 촬영 전용입니다. 기기를 가로로 돌리시면 화면이 즉시 열립니다.</p>
+  <!-- 화면 2: 촬영 화면 (3단 플렉스 격리) -->
+  <section id="screenLiveShoot" class="hidden fixed inset-0 w-screen h-screen bg-black flex flex-col items-center justify-between z-50 overflow-hidden">
+    <div id="flashOverlay" class="hidden absolute inset-0 bg-white z-[60] pointer-events-none"></div>
+    <video id="liveWebcamVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover mirror z-0"></video>
+    
+    <div class="absolute inset-0 pointer-events-none flex items-center justify-center z-10 p-2 sm:p-4">
+      <div id="dynamicViewfinderBox" class="border-2 border-white/40 w-full h-full relative flex items-center justify-center transition-all duration-300 rounded-2xl">
+        <div class="absolute top-3 left-3 w-5 h-5 border-t-4 border-l-4 border-theme"></div>
+        <div class="absolute top-3 right-3 w-5 h-5 border-t-4 border-r-4 border-theme"></div>
+        <div class="absolute bottom-28 left-3 w-5 h-5 border-b-4 border-l-4 border-theme"></div>
+        <div class="absolute bottom-28 right-3 w-5 h-5 border-b-4 border-r-4 border-theme"></div>
+        <span id="viewfinderRatioBadge" class="absolute bottom-32 right-4 bg-black/75 text-white font-mono text-[10px] px-2.5 py-1 rounded-full backdrop-blur">UHD 풀 화면</span>
       </div>
     </div>
 
-    <!-- 대기실 오버레이 -->
-    <div id="captureReadyOverlay" class="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-5 safe-bottom-padding flex flex-col items-center">
-      <p class="text-xs font-bold text-white/90 mb-3 text-center">
-        화면을 보고 포즈와 옷매무새를 가다듬으신 후 버튼을 누르면 6컷 연속 촬영이 시작됩니다.
-      </p>
-      <div class="flex items-center justify-center gap-4 w-full max-w-xs">
-        <button type="button" onclick="returnToHome()" class="flex-1 bg-white/20 hover:bg-white/30 text-white font-bold py-3 rounded-2xl text-xs transition">
-          홈으로
-        </button>
-        <button type="button" onclick="beginShootingCountdown()" class="flex-[2] bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-black py-3.5 rounded-2xl text-sm shadow-lg shadow-rose-600/40 flex items-center justify-center gap-1.5 transition">
-          <i data-lucide="play" class="w-4 h-4 fill-white"></i>
-          <span>촬영 시작하기</span>
-        </button>
+    <!-- 1단 상단 바 -->
+    <div class="relative w-full z-20 flex items-center justify-between p-4 pb-2 shrink-0">
+      <div class="flex items-center space-x-2">
+        <span id="liveProgressBadge" class="bg-theme text-white font-black text-xs px-3.5 py-1.5 rounded-full shadow-lg">구도 대기실</span>
+        <span id="liveFormatBadge" class="bg-black/60 text-white font-bold text-[10px] px-2 py-1 rounded-full border border-white/20">세로 스트립형</span>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button onclick="flipCameraFacing()" class="bg-black/50 backdrop-blur border border-white/20 text-white px-3 py-1.5 rounded-full text-xs font-bold active:scale-95"><i data-lucide="refresh-cw" class="w-3.5 h-3.5 inline mr-1"></i>전환</button>
+        <button onclick="cancelSession()" class="text-white p-1.5 bg-black/50 backdrop-blur rounded-full"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
     </div>
 
-    <!-- 촬영 중 활성 오버레이 (실시간 6구 슬롯 트랙) -->
-    <div id="captureActiveOverlay" class="hidden absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-3 safe-bottom-padding flex flex-col items-center space-y-3">
-      <div id="captureLiveSlotsContainer" class="flex items-center justify-center gap-2">
-        <div class="live-capture-slot active-target" id="liveSlot0"><span class="text-[11px] font-bold text-white/50">1</span></div>
-        <div class="live-capture-slot" id="liveSlot1"><span class="text-[11px] font-bold text-white/50">2</span></div>
-        <div class="live-capture-slot" id="liveSlot2"><span class="text-[11px] font-bold text-white/50">3</span></div>
-        <div class="live-capture-slot" id="liveSlot3"><span class="text-[11px] font-bold text-white/50">4</span></div>
-        <div class="live-capture-slot" id="liveSlot4"><span class="text-[11px] font-bold text-white/50">5</span></div>
-        <div class="live-capture-slot" id="liveSlot5"><span class="text-[11px] font-bold text-white/50">6</span></div>
+    <!-- 2단 중앙 카운트다운 레이어 -->
+    <div class="relative flex-1 w-full min-h-0 flex items-center justify-center overflow-hidden z-20 pointer-events-none">
+      <div id="activeShootingLayer" class="hidden flex flex-col items-center justify-center">
+        <span id="liveCountdownText" class="stroke-countdown-translucent text-[130px] font-black scale-100 transition-all">6</span>
+        <div class="mt-2 text-center px-4">
+          <div class="inline-flex items-center space-x-1.5 bg-black/60 backdrop-blur-md border border-white/20 px-4 py-1.5 rounded-full shadow-lg">
+            <span id="poseGuideEmoji" class="text-base">🫂</span>
+            <p id="poseGuideText" class="text-sm sm:text-base font-black text-white tracking-tight">어깨동무하고 찰칵!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3단 하단 컨트롤 바 -->
+    <div class="relative w-full z-30 flex flex-col items-center px-4 pb-4 space-y-2 shrink-0 mb-safe">
+      <div id="waitingRoomControls" class="w-full max-w-sm flex flex-col items-center space-y-2 pointer-events-auto">
+        <div class="flex items-center space-x-1.5 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 text-[11px] font-bold text-white shadow-lg">
+          <button onclick="setViewfinderRatio('full', this)" class="ratio-btn px-2.5 py-1 rounded-lg bg-theme text-white shadow">풀화면</button>
+          <button onclick="setViewfinderRatio('3:2', this)" class="ratio-btn px-2.5 py-1 rounded-lg text-slate-300">3:2</button>
+          <button onclick="setViewfinderRatio('4:5', this)" class="ratio-btn px-2.5 py-1 rounded-lg text-slate-300">4:5</button>
+        </div>
+        <button onclick="startActualCountdownSession()" class="w-full bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-black py-3.5 rounded-2xl text-base flex items-center justify-center space-x-2 shadow-2xl active:scale-95 transition ring-4 ring-white/30">
+          <i data-lucide="camera" class="w-5 h-5"></i>
+          <span>📸 지금 촬영 시작하기</span>
+        </button>
       </div>
 
-      <div class="flex items-center justify-center gap-6 pt-1">
-        <button type="button" onclick="returnToHome()" class="text-xs bg-white/15 hover:bg-white/25 text-white px-4 py-2.5 rounded-xl border border-white/20 transition">
-          촬영 취소
+      <div id="shootingBottomBar" class="hidden w-full max-w-md flex flex-col items-center space-y-1.5 pointer-events-auto">
+        <button onclick="triggerInstantOneSec()" class="text-white text-[11px] font-black drop-shadow py-1 px-3 bg-black/50 rounded-full border border-white/20 active:scale-90 transition">
+          ⚡ 1초 뒤 바로 찰칵
         </button>
-        <button type="button" onclick="triggerImmediateShot()" class="w-16 h-16 rounded-full border-4 border-white bg-rose-600 hover:bg-rose-500 active:scale-95 transition shadow-lg flex items-center justify-center">
-          <div class="w-12 h-12 rounded-full bg-white/30"></div>
-        </button>
-        <button type="button" onclick="flipCameraFacingPreserve()" class="text-xs bg-white/15 hover:bg-white/25 text-white px-4 py-2.5 rounded-xl border border-white/20 transition flex items-center gap-1">
-          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-          <span>전/후면</span>
-        </button>
+        <div class="w-full flex items-center justify-center space-x-1.5">
+          <div id="liveThumb0" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">1</div>
+          <div id="liveThumb1" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">2</div>
+          <div id="liveThumb2" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">3</div>
+          <div id="liveThumb3" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">4</div>
+          <div id="liveThumb4" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">5</div>
+          <div id="liveThumb5" class="w-11 h-8 bg-black/50 backdrop-blur border border-white/30 flex items-center justify-center text-[10px] text-white/50 font-bold rounded">6</div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ========================================== -->
-  <!-- 3. 사진 배치 화면 (자동 커서 전진 & 슬롯 배치) -->
-  <!-- ========================================== -->
-  <section id="screenPick" class="hidden flex-1 flex flex-col justify-between bg-white p-3 md:p-5 overflow-hidden safe-bottom-padding">
-    <div class="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100">
-      <div>
-        <h2 class="text-sm md:text-base font-black">프레임 선택 및 사진 배치</h2>
-        <span id="pickProgressText" class="text-[11px] text-rose-600 font-bold">슬롯을 터치하고 우측 사진을 넣어주세요</span>
+  <!-- 화면 3: 사진 선택 화면 -->
+  <section id="screenPick" class="hidden absolute inset-0 z-30 w-full flex flex-col lg:flex-row items-center justify-between p-3 sm:p-5 gap-4 bg-white text-slate-900 overflow-y-auto touch-scroll">
+    <div class="w-full lg:w-5/12 flex flex-col items-center justify-center shrink-0">
+      <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-2xl mb-2.5 shadow-2xs">
+        <button onclick="changeFrameCutMode(4)" id="btnCutMode4" class="px-3 py-1 rounded-xl text-xs font-black bg-white text-slate-900 shadow-xs">4컷 모드</button>
+        <button onclick="changeFrameCutMode(5)" id="btnCutMode5" class="px-3 py-1 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-900">5컷 모드</button>
+        <button onclick="changeFrameCutMode(6)" id="btnCutMode6" class="px-3 py-1 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-900">6컷 모드</button>
       </div>
-      
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="autoFillAllSlotsRandom()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-rose-500 to-indigo-600 text-white shadow-sm hover:opacity-90 active:scale-95 transition flex items-center gap-1">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          <span>한번에 다 넣기</span>
+
+      <div class="w-full max-w-xs mb-1.5 text-center">
+        <h3 class="text-xs font-black text-slate-800">프레임에 담을 사진을 직접 넣어주세요</h3>
+        <p class="text-[10px] text-slate-400 mt-0.5">슬롯을 누르거나 사진을 끌어다 놓으세요</p>
+      </div>
+
+      <div id="pickMiniFramePreview" class="bg-[#111111] p-3 shadow-2xl flex flex-col border border-slate-700 rounded-2xl transition-all duration-300"></div>
+    </div>
+
+    <div class="w-full lg:w-7/12 flex flex-col max-w-lg mx-auto space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-sm text-slate-900">사진 크게 보고 고르기</h3>
+          <p class="text-[11px] text-slate-500">좌우로 밀어서 컷을 확인하고 슬롯에 담아보세요</p>
+        </div>
+        <span id="currentActiveSlotBadge" class="bg-rose-50 text-theme font-black text-xs px-2.5 py-1 rounded-lg border border-rose-200 animate-pulse">1번 슬롯 채우는 중</span>
+      </div>
+
+      <div class="relative w-full bg-slate-950 rounded-2xl overflow-hidden shadow-inner flex items-center justify-center p-2 min-h-[380px] lg:min-h-[460px]">
+        <div id="carouselImageWrapper" class="w-full h-full flex items-center justify-center touch-pan-y cursor-grab select-none">
+          <img id="carouselCurrentImg" src="" draggable="true" class="max-h-[370px] lg:max-h-[440px] w-auto object-contain rounded-xl shadow-2xl transition-transform duration-200 cursor-grab">
+        </div>
+
+        <div id="carouselCutBadge" class="absolute top-3 left-3 bg-black/80 backdrop-blur text-white text-xs font-black px-2.5 py-1 rounded-lg border border-white/20">
+          #1번 컷
+        </div>
+
+        <button onclick="prevCarouselPhoto()" class="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center shadow-lg active:scale-90 transition">
+          <i data-lucide="chevron-left" class="w-6 h-6"></i>
         </button>
-        <div id="pickCutModeTabs" class="flex flex-wrap gap-1.5 justify-end"></div>
-      </div>
-    </div>
-
-    <div class="pick-split-container flex-1 min-h-0 py-2">
-      <div class="pick-pane-frame bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex flex-col items-center justify-between relative overflow-hidden">
-        <div id="realFrameSlotContainer" class="w-full flex-1 flex items-center justify-center min-h-0"></div>
-
-        <div id="slotPanControlBar" class="hidden w-full pt-2 mt-1 border-t border-slate-200/80 shrink-0">
-          <div class="flex items-center justify-between text-[11px] text-slate-600 font-bold mb-1">
-            <span class="flex items-center gap-1">
-              <i data-lucide="move-horizontal" class="w-3.5 h-3.5 text-rose-500"></i>
-              <span id="panSlotLabel">선택 슬롯 사진 좌/우 위치</span>
-            </span>
-            <button type="button" onclick="resetActiveSlotPan()" class="text-[10px] text-slate-400 hover:text-slate-800 underline">중앙 정렬</button>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] text-slate-400 font-bold">좌</span>
-            <input type="range" id="slotPanRange" min="-100" max="100" value="0" oninput="onActiveSlotPanChange(this.value)" class="w-full">
-            <span class="text-[10px] text-slate-400 font-bold">우</span>
-          </div>
-        </div>
+        <button onclick="nextCarouselPhoto()" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center shadow-lg active:scale-90 transition">
+          <i data-lucide="chevron-right" class="w-6 h-6"></i>
+        </button>
       </div>
 
-      <div class="pick-pane-viewer bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col justify-between overflow-hidden">
-        <div class="flex-1 relative flex items-center justify-center bg-black/5 rounded-xl overflow-hidden min-h-0">
-          <img id="largePhotoViewerImg" src="" class="w-full h-full object-contain" alt="대형 미리보기">
-          
-          <button type="button" onclick="navigateLargeViewer(-1)" class="absolute left-2 p-2 rounded-full bg-white/80 hover:bg-white text-slate-900 shadow-md transition">
-            <i data-lucide="chevron-left" class="w-5 h-5"></i>
-          </button>
-          <button type="button" onclick="navigateLargeViewer(1)" class="absolute right-2 p-2 rounded-full bg-white/80 hover:bg-white text-slate-900 shadow-md transition">
-            <i data-lucide="chevron-right" class="w-5 h-5"></i>
-          </button>
-          
-          <span id="largeViewerIndexBadge" class="absolute bottom-2 left-2 bg-slate-900/80 text-white text-[10px] font-black px-2 py-0.5 rounded-md">
-            1 / 6
-          </span>
-        </div>
+      <div id="carouselIndicatorStrip" class="flex items-center justify-center space-x-2 py-0.5"></div>
 
-        <div class="py-2">
-          <button type="button" onclick="assignCurrentViewerPhotoToActiveSlot()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-xs">
-            <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
-            <span id="btnAssignSlotText">선택된 슬롯에 이 사진 넣기</span>
-          </button>
-        </div>
-
-        <div id="pickThumbnailsStrip" class="flex gap-2 overflow-x-auto no-scrollbar pt-1 shrink-0"></div>
-      </div>
-    </div>
-
-    <div class="shrink-0 flex items-center gap-2 pt-2 border-t border-slate-100">
-      <button type="button" onclick="startCameraSession()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl text-xs transition">
-        다시 촬영하기
-      </button>
-      <button type="button" id="btnGoToStudio" onclick="proceedToEditor()" class="flex-[2] bg-rose-600 hover:bg-rose-500 active:scale-98 text-white font-black py-3 px-4 rounded-xl shadow-md text-xs md:text-sm flex items-center justify-center gap-1.5 transition">
-        <span>스튜디오 꾸미기 시작</span>
-        <i data-lucide="arrow-right" class="w-4 h-4"></i>
-      </button>
-    </div>
-  </section>
-
-  <!-- ========================================== -->
-  <!-- 4. 에디터 스튜디오 화면 (Screen 4: screenEdit) -->
-  <!-- ========================================== -->
-  <section id="screenEdit" class="hidden flex-1 w-full h-full overflow-hidden bg-slate-100">
-    <div class="split-editor-container">
-      
-      <!-- [좌/상단] 캔버스 뷰포트 영역 -->
-      <div id="splitCanvasPane" class="split-pane-canvas relative flex flex-col items-center justify-center">
-        <div class="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
-          <div class="flex items-center space-x-1.5 bg-white/95 px-2.5 py-1 rounded-xl border border-slate-200 shadow-sm pointer-events-auto">
-            <button type="button" onclick="zoomCanvas(-0.1)" class="p-1 text-slate-700 hover:text-black"><i data-lucide="zoom-out" class="w-3.5 h-3.5"></i></button>
-            <span id="canvasZoomLabel" class="text-[11px] font-black px-1">100%</span>
-            <button type="button" onclick="zoomCanvas(0.1)" class="p-1 text-slate-700 hover:text-black"><i data-lucide="zoom-in" class="w-3.5 h-3.5"></i></button>
-            <button type="button" onclick="resetCanvasZoom()" class="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-bold ml-1">초기화</button>
-          </div>
-
-          <div class="flex items-center space-x-1.5 pointer-events-auto">
-            <button type="button" onclick="returnToPickScreen()" class="bg-white/95 hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-1 transition">
-              <i data-lucide="rotate-ccw" class="w-3 h-3 text-rose-500"></i>
-              <span>사진 다시 선택</span>
-            </button>
-
-            <div class="flex items-center space-x-1 bg-white/95 p-1 rounded-xl border border-slate-200 shadow-sm">
-              <button type="button" onclick="undo()" class="p-1.5 text-slate-700 hover:text-black" title="실행 취소"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>
-              <button type="button" onclick="redo()" class="p-1.5 text-slate-700 hover:text-black" title="다시 실행"><i data-lucide="redo-2" class="w-3.5 h-3.5"></i></button>
-            </div>
-          </div>
-        </div>
-
-        <div id="canvasViewport">
-          <div id="canvasScaleWrapper">
-            <canvas id="photoCanvas"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- 리사이저 바 -->
-      <div id="editorSplitResizer" class="split-resizer-bar bg-slate-300 hover:bg-rose-400 active:bg-rose-500 flex items-center justify-center transition-colors">
-        <div class="w-6 h-1 bg-slate-500 rounded-full lg:w-1 lg:h-6"></div>
-      </div>
-
-      <!-- [우/하단] 컨트롤 패널 -->
-      <div id="splitControlPane" class="split-pane-controls bg-white border-l border-slate-200 p-4 space-y-4 safe-bottom-padding no-scrollbar">
+      <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-200">
+        <button onclick="assignCurrentCarouselPhoto()" class="bg-slate-900 hover:bg-slate-800 text-white font-black py-3 rounded-xl text-xs flex items-center justify-center space-x-1 shadow active:scale-95 transition truncate px-1">
+          <i data-lucide="check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+          <span id="btnAssignText" class="truncate">슬롯에 넣기</span>
+        </button>
         
-        <!-- 🌟 0) 1x4, 1x5 전용: [인화 형태: 1줄 단독 vs 2줄 나란히(1+1)] 토글 바 -->
-        <div id="printOptionContainer" class="hidden bg-slate-50 p-2.5 rounded-2xl border border-slate-200 space-y-1.5">
-          <div class="flex items-center justify-between text-xs font-black">
-            <span class="flex items-center gap-1">
-              <i data-lucide="printer" class="w-3.5 h-3.5 text-rose-500"></i>
-              <span>사진 인화 형태 (출력용)</span>
-            </span>
-            <span class="text-[10px] text-slate-400 font-bold">*영상은 항상 1줄 규격 생성</span>
-          </div>
+        <button onclick="confirmSelectedFour()" id="btnConfirmPick" class="bg-theme hover:bg-theme text-white font-black py-3 rounded-xl text-xs shadow-lg active:scale-95 transition truncate px-1 ring-2 ring-rose-400/50">
+          스튜디오 꾸미기 ➔
+        </button>
+
+        <button onclick="startSession(appState.selectedFormat)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl text-xs transition truncate px-1">
+          다시 촬영하기
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 화면 4: 스튜디오 에디터 (단일 시그니처 프레임 모드) -->
+  <section id="screenEdit" class="hidden absolute inset-0 z-30 w-full flex flex-col responsive-editor-layout bg-white overflow-hidden pointer-events-auto">
+    
+    <!-- 캔버스 작업대 (세로 55% 확보) -->
+    <div id="editorCanvasPane" class="w-full h-[55%] editor-canvas-pane flex flex-col bg-[#F6F3EC] relative z-10 shrink-0 overflow-hidden">
+      <div class="absolute top-2 left-2 z-20 flex items-center space-x-1.5">
+        <button onclick="returnToPickScreen()" id="btnReturnToPick" class="bg-white/95 backdrop-blur-md hover:bg-white text-slate-800 text-[11px] font-black px-2.5 py-1 rounded-xl shadow-sm border border-slate-200 flex items-center space-x-1 active:scale-95 transition" title="사진 재선택">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-theme"></i>
+          <span>사진 다시 고르기</span>
+        </button>
+
+        <div class="flex items-center space-x-1 bg-white/95 backdrop-blur-md px-2 py-1 rounded-xl shadow-sm border border-slate-200 text-xs font-bold">
+          <button onclick="zoomCanvas(-0.15)" class="p-0.5 text-slate-600 hover:text-rose-600 active:scale-90"><i data-lucide="zoom-out" class="w-3.5 h-3.5"></i></button>
+          <span id="canvasZoomLabel" class="text-[10px] text-slate-700 w-9 text-center font-black">100%</span>
+          <button onclick="zoomCanvas(0.15)" class="p-0.5 text-slate-600 hover:text-rose-600 active:scale-90"><i data-lucide="zoom-in" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>
+
+      <div id="canvasViewport" class="flex-1 w-full h-full overflow-hidden flex items-center justify-center p-3 touch-none select-none relative">
+        <div id="canvasScaleWrapper" class="flex items-center justify-center relative">
+          <canvas id="photoCanvas" class="max-h-[50dvh] responsive-canvas-height w-auto h-auto object-contain shadow-2xl bg-white"></canvas>
+          <div id="magneticGuideX" class="hidden absolute left-0 right-0 border-t-2 border-theme border-dashed pointer-events-none z-30"></div>
+          <div id="magneticGuideY" class="hidden absolute top-0 bottom-0 border-l-2 border-theme border-dashed pointer-events-none z-30"></div>
+        </div>
+
+        <div id="floatingLoupe" class="hidden absolute pointer-events-none z-40 w-32 h-32 rounded-full border-4 border-white shadow-2xl overflow-hidden bg-white/95 backdrop-blur">
+          <canvas id="loupeCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <div class="absolute bottom-2 left-2 pointer-events-none bg-black/60 text-white text-[10px] px-2.5 py-1 rounded-full backdrop-blur-xs">
+          🤏 두 손가락 핀치/자석 스냅 지원
+        </div>
+      </div>
+    </div>
+
+    <!-- 스플릿 리사이저 -->
+    <div id="editorSplitResizer" class="h-3.5 w-full editor-split-resizer bg-slate-200 hover:bg-theme/40 active:bg-theme transition-colors flex items-center justify-center shrink-0 z-30 select-none shadow-xs touch-none">
+      <div class="w-8 h-1 resizer-bar-indicator bg-slate-400 rounded-full"></div>
+    </div>
+
+    <!-- 에디터 컨트롤 패널 (세로 45% 할당) -->
+    <div id="editorControlPane" class="flex-1 h-[45%] editor-control-pane flex flex-col bg-white overflow-hidden relative z-0">
+      <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100 shrink-0 bg-white z-20 shadow-2xs">
+        <div class="flex items-center space-x-2">
+          <h2 class="text-xs font-black text-slate-900 flex items-center">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-theme mr-1"></i> 에디터 스튜디오
+          </h2>
+          <span id="editorFormatBadge" class="bg-slate-100 text-slate-700 text-[10px] font-black px-2 py-0.5 rounded-md border border-slate-200">세로 스트립형</span>
+        </div>
+        <div class="flex items-center space-x-1.5">
+          <button onclick="undo()" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg"><i data-lucide="undo" class="w-3.5 h-3.5"></i></button>
+          <button onclick="redo()" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg"><i data-lucide="redo" class="w-3.5 h-3.5"></i></button>
+          <button onclick="cancelSession()" class="text-[10px] text-slate-500 font-bold ml-1.5">홈으로</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto touch-scroll p-3.5 space-y-3">
+        
+        <!-- Twin 2줄 대칭 미러링 선택 바 (세로 스트립형 전용) -->
+        <div id="layoutSelectionRow" class="hidden">
+          <label class="block text-[10px] font-bold text-slate-600 mb-1">출력 레이아웃</label>
           <div class="grid grid-cols-2 gap-1.5">
-            <button type="button" id="btnStripSingle" onclick="setStripPrintMode('single')" class="print-strip-mode-btn py-2 rounded-xl text-xs font-black bg-slate-900 text-white shadow-xs">1줄 단독 (기본)</button>
-            <button type="button" id="btnStripDouble" onclick="setStripPrintMode('double')" class="print-strip-mode-btn py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">2줄 나란히 (1+1 복제)</button>
+            <button onclick="changeLayout('strip', this)" id="btnLayoutStrip" class="layout-btn bg-theme text-white font-bold py-1.5 rounded-xl text-xs">1줄 스트립</button>
+            <button onclick="changeLayout('twin', this)" id="btnLayoutTwin" class="layout-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl text-xs truncate">2줄 인쇄용 (Twin 1:1 대칭 ✂️)</button>
           </div>
         </div>
 
-        <!-- 1) 프레임 테마 (기본 5종) -->
+        <!-- 프레임 색상 24종 팔레트 -->
+        <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700">🎨 프레임 색상 (24종 팔레트)</span>
+            <label class="flex items-center space-x-1 cursor-pointer text-[9px] text-theme font-bold">
+              <i data-lucide="pipette" class="w-3 h-3"></i>
+              <span>커스텀 픽</span>
+              <input type="color" value="#000000" onchange="changeFrameColor(this.value, null)" class="w-0 h-0 opacity-0 absolute">
+            </label>
+          </div>
+          <div id="frameColorGridExtended" class="grid grid-cols-8 gap-1.5 pt-1"></div>
+        </div>
+
+        <!-- 1:1 측면 각인 및 글꼴 툴바 -->
+        <div class="p-2.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[10px] font-bold text-slate-700 flex items-center">
+              <i data-lucide="type" class="w-3 h-3 text-theme mr-1"></i> 측면 세로 각인 (슬롯별 1:1 배치)
+            </label>
+            <div class="flex items-center space-x-1">
+              <button onclick="applyDefaultSideEngrave()" class="text-[9px] bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-1.5 py-0.5 rounded">기본 문구</button>
+              <button onclick="clearSideEngrave()" class="text-[9px] bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold px-1.5 py-0.5 rounded">삭제(X)</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-white px-2 py-1 rounded-xl border border-slate-200">
+            <span class="text-[9px] font-bold text-slate-500">각인 글꼴:</span>
+            <select id="engraveFontSelect" onchange="onEngraveFontChange(this.value)" class="bg-transparent text-slate-800 text-[10px] font-bold outline-none cursor-pointer">
+              <option value="Playfair Display">Playfair Display (영문세리프)</option>
+              <option value="Pretendard">Pretendard (모던고딕)</option>
+              <option value="Black Han Sans">검은고딕 (레트로볼드)</option>
+              <option value="Nanum Pen Script">나눔손글씨 (감성필기)</option>
+              <option value="Jua">주아체 (캐주얼)</option>
+              <option value="Do Hyeon">도현체 (볼드제목)</option>
+              <option value="Gowun Batang">고운바탕 (단아함)</option>
+              <option value="Gaegu">개구쟁이 (귀여움)</option>
+            </select>
+          </div>
+
+          <div id="sideEngraveInputsContainer" class="space-y-1"></div>
+        </div>
+
+        <!-- 감성 필터 15종 -->
         <div>
-          <label class="block text-xs font-black mb-2">프레임 테마</label>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" onclick="setFrameStyle('basic_middle', this)" class="style-btn bg-slate-900 text-white font-black py-2 rounded-xl text-xs shadow-xs">중간 문구</button>
-            <button type="button" onclick="setFrameStyle('basic_top', this)" class="style-btn bg-slate-100 text-slate-700 font-bold py-2 rounded-xl border border-slate-200 text-xs">상단 문구</button>
-            <button type="button" onclick="setFrameStyle('basic_bottom', this)" class="style-btn bg-slate-100 text-slate-700 font-bold py-2 rounded-xl border border-slate-200 text-xs">하단 문구</button>
-            <button type="button" onclick="setFrameStyle('basic_zigzag', this)" class="style-btn bg-slate-100 text-slate-700 font-bold py-2 rounded-xl border border-slate-200 text-xs">지그재그</button>
-            <button type="button" onclick="setFrameStyle('basic_clean', this)" class="style-btn bg-slate-100 text-slate-700 font-bold py-2 rounded-xl border border-slate-200 text-xs">클린 무각인</button>
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-[10px] font-bold text-slate-700">✨ 감성 필터 (15종)</label>
+            <span id="filterStateBadge" class="text-[9px] text-theme font-bold">원본</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1 text-[9px]">
+            <button onclick="handleFilterClick('normal', this)" class="filter-btn bg-slate-900 text-white font-bold py-1 rounded border border-theme">원본</button>
+            <button onclick="handleFilterClick('harublue', this)" class="filter-btn bg-sky-50 text-sky-800 font-bold py-1 rounded border border-sky-300">하루블루</button>
+            <button onclick="handleFilterClick('deepmono', this)" class="filter-btn bg-zinc-900 text-white font-bold py-1 rounded border border-zinc-700">딥모노</button>
+            <button onclick="handleFilterClick('y2kcyber', this)" class="filter-btn bg-emerald-50 text-emerald-800 font-bold py-1 rounded border border-emerald-300">Y2K</button>
+            <button onclick="handleFilterClick('peachglow', this)" class="filter-btn bg-orange-50 text-orange-800 font-bold py-1 rounded border border-orange-300">피치</button>
+            <button onclick="handleFilterClick('naturalgloss', this)" class="filter-btn bg-rose-50 text-rose-800 font-bold py-1 rounded border border-rose-300">클리어</button>
+            <button onclick="handleFilterClick('bright', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">뽀샤시</button>
+            <button onclick="handleFilterClick('radiant', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">화사한</button>
+            <button onclick="handleFilterClick('warm', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">따뜻한</button>
+            <button onclick="handleFilterClick('cool', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">차가운</button>
+            <button onclick="handleFilterClick('mood', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">감성</button>
+            <button onclick="handleFilterClick('retro', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">레트로</button>
+            <button onclick="handleFilterClick('mono', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">흑백</button>
+            <button onclick="handleFilterClick('sunset', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">노을빛</button>
+            <button onclick="handleFilterClick('pink', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1 rounded border border-transparent">로맨틱</button>
+          </div>
+          <div id="filterFineTunePanel" class="hidden mt-1.5 p-2 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+            <input type="range" id="sliderBright" min="70" max="150" value="100" oninput="onFineTuneSliderChange()" class="w-full accent-theme h-1 bg-slate-200 rounded">
+            <input type="range" id="sliderContrast" min="60" max="150" value="100" oninput="onFineTuneSliderChange()" class="w-full accent-theme h-1 bg-slate-200 rounded">
+            <input type="range" id="sliderSaturate" min="0" max="180" value="100" oninput="onFineTuneSliderChange()" class="w-full accent-theme h-1 bg-slate-200 rounded">
           </div>
         </div>
 
-        <!-- 2) 프레임 색상 & 여백 -->
-        <div id="frameColorPickerWrapper" class="space-y-2.5">
+        <!-- 프레임 여백 및 좌하단 날짜 / 우하단 QR 자동 인쇄 독립 체크박스 -->
+        <div class="flex flex-col space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-black">프레임 색상</label>
-            <div class="flex items-center space-x-1.5">
-              <button type="button" onclick="changeFrameColor('#000000', this)" class="color-btn w-6 h-6 rounded-full bg-black ring-2 ring-slate-900 scale-110 border border-slate-300"></button>
-              <button type="button" onclick="changeFrameColor('#1E293B', this)" class="color-btn w-6 h-6 rounded-full bg-slate-800 border border-slate-300"></button>
-              <button type="button" onclick="changeFrameColor('#FFFFFF', this)" class="color-btn w-6 h-6 rounded-full bg-white border border-slate-300"></button>
-              <button type="button" onclick="changeFrameColor('#FAF7EE', this)" class="color-btn w-6 h-6 rounded-full bg-[#FAF7EE] border border-slate-300"></button>
-              <button type="button" onclick="changeFrameColor('#F43F5E', this)" class="color-btn w-6 h-6 rounded-full bg-rose-500 border border-slate-300"></button>
-              <button type="button" onclick="changeFrameColor('#3B82F6', this)" class="color-btn w-6 h-6 rounded-full bg-blue-500 border border-slate-300"></button>
-              <input type="color" onchange="changeFrameColor(this.value, null)" class="w-6 h-6 rounded-full bg-transparent border-0 cursor-pointer p-0">
-            </div>
+            <span class="text-[10px] font-bold text-slate-600">여백 (각인크기 연동)</span>
+            <input type="range" id="sliderThickness" min="30" max="80" value="60" oninput="onThicknessChange(this.value)" class="w-32 accent-theme h-1 bg-slate-200 rounded">
           </div>
-
-          <div class="flex items-center justify-between text-xs text-slate-700">
-            <span class="font-bold">테두리 여백 두께</span>
-            <div class="flex items-center space-x-2.5 w-44">
-              <input type="range" min="15" max="80" value="40" oninput="onThicknessChange(this.value)" class="w-full">
-              <span id="valThickness" class="font-mono text-[11px] w-8 text-right font-black">40px</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3) 문구 & 날짜 -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-black">프레임 대표 각인 문구</label>
-            <label class="flex items-center space-x-1.5 text-xs text-slate-500 font-bold cursor-pointer">
-              <input type="checkbox" id="checkShowDate" checked onchange="toggleShowDate(this.checked)" class="w-3.5 h-3.5 accent-rose-600 rounded">
-              <span>오늘 날짜 포함</span>
+          <div class="flex items-center space-x-2 pt-1 border-t border-slate-200/60">
+            <label class="flex-1 flex items-center space-x-1.5 cursor-pointer text-[10px] font-bold text-slate-700 bg-white px-2 py-1.5 rounded-lg border border-slate-200">
+              <input type="checkbox" id="checkShowDate" checked onchange="toggleDateObject(this.checked)" class="w-3.5 h-3.5 rounded accent-theme">
+              <span>📅 좌측 하단 날짜</span>
+            </label>
+            <label class="flex-1 flex items-center space-x-1.5 cursor-pointer text-[10px] font-bold text-slate-700 bg-white px-2 py-1.5 rounded-lg border border-slate-200">
+              <input type="checkbox" id="checkShowQr" checked onchange="toggleQrSticker(this.checked)" class="w-3.5 h-3.5 rounded accent-theme">
+              <span>📱 우측 하단 QR코드</span>
             </label>
           </div>
-          <input type="text" id="frameSignatureInput" value="photoist Studio" oninput="renderStrip()" class="w-full bg-slate-50 text-xs px-3 py-2 rounded-xl border border-slate-200 outline-none focus:border-rose-500 font-medium">
         </div>
 
-        <!-- 4) 스마트 텍스트 추가 -->
-        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-black flex items-center gap-1">
-              <i data-lucide="type" class="w-3.5 h-3.5 text-rose-500"></i>
-              <span>텍스트 스티커 추가</span>
-            </label>
-            <button type="button" onclick="clearAllStickers()" class="text-[10px] text-rose-600 font-bold hover:underline">모든 텍스트 삭제</button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input type="text" id="directTextInput" placeholder="원하는 문구를 입력하세요" class="flex-1 bg-white text-xs px-3 py-2 rounded-xl border border-slate-200 outline-none focus:border-rose-500">
-            <button type="button" onclick="addDirectTextSticker()" class="text-xs bg-slate-900 hover:bg-black text-white font-black px-3.5 py-2 rounded-xl transition">추가</button>
-          </div>
-
-          <div id="stickerControlBar" class="hidden bg-white p-2.5 rounded-xl border border-slate-300 space-y-2 shadow-xs mt-2">
-            <div class="flex items-center justify-between text-[11px] text-slate-700">
-              <span class="font-bold text-rose-600">선택된 텍스트 조절</span>
-              <button type="button" onclick="deleteSelectedSticker()" class="text-rose-600 font-bold hover:underline">선택 삭제</button>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div class="flex items-center space-x-2">
-                <span class="text-[10px] text-slate-500">크기</span>
-                <input type="range" id="stickerSizeSlider" min="20" max="180" value="65" oninput="onSelectedStickerResize(this.value)" class="w-full">
-              </div>
-              <div class="flex items-center space-x-2">
-                <span class="text-[10px] text-slate-500">회전</span>
-                <input type="range" id="stickerRotateSlider" min="-180" max="180" value="0" oninput="onSelectedStickerRotate(this.value)" class="w-full">
-                <span id="stickerRotateValText" class="text-[10px] w-6 text-right font-mono">0°</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 5) 측면 세로 각인 -->
-        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-black flex items-center gap-1.5">
-              <i data-lucide="align-vertical-space-around" class="w-3.5 h-3.5 text-rose-500"></i>
-              <span>측면 세로 각인</span>
-            </label>
-            <input type="checkbox" id="sideEngravingToggle" onchange="toggleSideEngraving(this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer">
-          </div>
-
-          <div id="sideEngravingConfigPanel" class="space-y-2">
-            <div class="flex items-center gap-1.5">
-              <input type="text" id="sideEngravingInput" placeholder="각인 문구 입력" oninput="setSideEngravingText(this.value)" class="flex-1 bg-white text-xs px-3 py-2 rounded-xl border border-slate-200 outline-none focus:border-rose-500">
-              <button type="button" onclick="applyDefaultSideEngraving()" class="text-[11px] bg-slate-200 text-slate-700 font-bold px-2.5 py-2 rounded-xl hover:bg-slate-300 transition">기본값</button>
-              <button type="button" onclick="removeSideEngraving()" class="text-[11px] bg-rose-100 text-rose-700 font-bold px-2.5 py-2 rounded-xl hover:bg-rose-200 transition">삭제(X)</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 6) 감성 필터 -->
+        <!-- 감성 문구 스티커 칩 -->
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-xs font-black">감성 필터</label>
-            <span id="filterStateBadge" class="text-[11px] text-rose-600 font-bold">원본</span>
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-[10px] font-bold text-slate-700">✍️ 감성 문구 스티커 칩</label>
+            <button onclick="clearAllStickers()" class="text-[9px] text-theme hover:underline">전체 비우기</button>
           </div>
-          <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" onclick="handleFilterClick('normal', this)" class="filter-btn bg-slate-900 text-white font-black py-1.5 rounded-xl text-xs shadow-xs">원본</button>
-            <button type="button" onclick="handleFilterClick('bright', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">뽀샤시</button>
-            <button type="button" onclick="handleFilterClick('radiant', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">화사한</button>
-            <button type="button" onclick="handleFilterClick('warm', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">따뜻한</button>
-            <button type="button" onclick="handleFilterClick('cool', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">차가운</button>
-            <button type="button" onclick="handleFilterClick('mood', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">감성무드</button>
-            <button type="button" onclick="handleFilterClick('retro', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">레트로</button>
-            <button type="button" onclick="handleFilterClick('mono', this)" class="filter-btn bg-slate-100 text-slate-700 font-bold py-1.5 rounded-xl border border-slate-200 text-xs">흑백</button>
+
+          <div id="textStickerGrid" class="flex items-center space-x-1 overflow-x-auto pb-1 no-scrollbar"></div>
+
+          <!-- 서식 제어 바 -->
+          <div id="stickerControlBar" class="hidden mt-2 p-2.5 bg-theme-light rounded-2xl border border-rose-200 space-y-2">
+            <div class="flex items-center justify-between text-[10px] text-theme font-bold">
+              <span>크기:</span>
+              <input type="range" id="stickerSizeSlider" min="20" max="280" value="70" oninput="onSelectedStickerResize(this.value)" class="w-16 accent-rose-500 h-1 bg-slate-300 rounded">
+              
+              <span class="ml-1.5">회전:</span>
+              <input type="range" id="stickerRotateSlider" min="-180" max="180" value="0" oninput="onSelectedStickerRotate(this.value)" class="w-20 accent-rose-500 h-1 bg-slate-300 rounded">
+              <span id="stickerRotateValueLabel" class="w-7 text-right font-mono text-[9px]">0°</span>
+
+              <button onclick="deleteSelectedSticker()" class="text-[10px] text-white font-black px-2 py-0.5 rounded-md bg-theme hover:bg-theme ml-1 shadow-xs">삭제</button>
+            </div>
+
+            <div id="stickerTextCustomRow" class="flex items-center justify-between pt-1 border-t border-rose-200/60 text-[10px] text-slate-700 font-bold">
+              <div class="flex items-center space-x-1">
+                <span>색상:</span>
+                <input type="color" id="stickerColorPicker" value="#FFFFFF" onchange="onSelectedStickerColorChange(this.value)" class="w-5 h-5 rounded cursor-pointer border border-slate-300">
+              </div>
+              <div class="flex items-center space-x-1">
+                <span>글꼴:</span>
+                <select id="stickerFontSelect" onchange="onSelectedStickerFontChange(this.value)" class="bg-white border border-slate-300 text-slate-800 rounded px-1.5 py-0.5 text-[9px] outline-none">
+                  <option value="Pretendard">프리텐다드</option>
+                  <option value="Playfair Display">영문세리프</option>
+                  <option value="Black Han Sans">검은고딕</option>
+                  <option value="Nanum Pen Script">나눔손글씨</option>
+                  <option value="Jua">주아체</option>
+                  <option value="Do Hyeon">도현체</option>
+                  <option value="Gowun Batang">고운바탕</option>
+                  <option value="Gaegu">개구쟁이</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- 7) 비디오 생성 & 저장 -->
-        <div class="space-y-2 pt-2 border-t border-slate-200">
-          <button type="button" id="btnAutoVideo" onclick="generateMovingVideosAndOpenViewer()" class="w-full bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-500 hover:to-indigo-500 active:scale-98 text-white font-black py-3.5 px-4 rounded-xl shadow-md text-sm flex items-center justify-center gap-2 transition">
-            <i data-lucide="film" class="w-4 h-4"></i>
-            <span>🎬 2.0배속 부메랑 & 3.0배속 타임랩스 생성 (뷰어 열기)</span>
-          </button>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="saveMediaWithSilentCloud('photo')" class="bg-slate-900 hover:bg-black text-white font-bold py-3 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-xs">
-              <i data-lucide="download" class="w-3.5 h-3.5 text-rose-400"></i>
-              <span>촬영 사진 저장 (+QR)</span>
+        <!-- 하단 액션 바: PDF 인쇄 삭제 및 핵심 5대 버튼 정렬 -->
+        <div class="pt-2 border-t border-slate-200">
+          <div class="grid grid-cols-5 gap-1.5">
+            <button onclick="toggleFavoriteStrip()" id="btnFavoriteStrip" class="bg-rose-500 hover:bg-rose-600 text-white font-black py-2.5 rounded-xl text-[9px] flex flex-col items-center justify-center space-y-0.5 shadow active:scale-95 transition">
+              <i data-lucide="star" class="w-3.5 h-3.5"></i>
+              <span id="btnFavoriteText">추억네컷 찜</span>
             </button>
-            <button type="button" onclick="saveMediaWithSilentCloud('loop')" class="bg-slate-900 hover:bg-black text-white font-bold py-3 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow-xs">
-              <i data-lucide="repeat" class="w-3.5 h-3.5 text-indigo-400"></i>
-              <span>부메랑 영상 저장</span>
+            <button onclick="generateMotionCutVideo()" id="btnAutoVideo" class="bg-theme hover:bg-theme text-white font-black py-2.5 rounded-xl text-[9px] flex flex-col items-center justify-center space-y-0.5 shadow active:scale-95 transition">
+              <i data-lucide="video" class="w-3.5 h-3.5"></i>
+              <span>모션컷</span>
+            </button>
+            <button onclick="generateTimelapseFullVideo()" id="btnTimelapseVideo" class="bg-amber-600 hover:bg-amber-500 text-white font-black py-2.5 rounded-xl text-[9px] flex flex-col items-center justify-center space-y-0.5 shadow active:scale-95 transition">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              <span>4x타임랩스</span>
+            </button>
+            <button onclick="sharePhotoDirectly()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-xl text-[9px] flex flex-col items-center justify-center space-y-0.5 shadow active:scale-95 transition">
+              <i data-lucide="share" class="w-3.5 h-3.5"></i>
+              <span>사진 저장</span>
+            </button>
+            <button onclick="generateImageQRCode()" id="btnSaveQR" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 rounded-xl text-[9px] flex flex-col items-center justify-center space-y-0.5 shadow active:scale-95 transition">
+              <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+              <span>QR 뷰어</span>
             </button>
           </div>
         </div>
-
       </div>
     </div>
   </section>
 
-  <!-- ========================================== -->
-  <!-- 5. PIXX 스타일 다크 그레이 & 블랙 모바일 다운로드 뷰어 (Screen 5) -->
-  <!-- ========================================== -->
-  <section id="screenPixxViewer" class="hidden flex-1 pixx-dark-wrapper safe-bottom-padding">
-    <main class="pixx-dark-page">
-      <section class="pixx-dark-hero">
-        <p class="pixx-dark-eyebrow">PHOTOIST PRO DIGITAL SERVICE</p>
-        <div class="pixx-dark-time" id="pixxTimeDisplay">-</div>
-        <div class="pixx-dark-timezone" id="pixxTimezoneText">한국시간 기준 · KST</div>
-        <p class="pixx-dark-notice" id="pixxNoticeText">
-          소중한 순간이 담긴 사진과 영상은 촬영 후 <strong>24시간 동안 안전하게 보관</strong>되며 언제든 자유롭게 다운로드하실 수 있습니다.
+  <!-- 모달 1: 마이페이지 -->
+  <div id="myProfileModal" class="hidden fixed inset-0 z-[75] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-black text-sm text-slate-900 flex items-center">
+          <i data-lucide="user-check" class="w-4 h-4 text-theme mr-1.5"></i> 마이페이지
+        </h3>
+        <button onclick="closeMyProfileModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between text-xs">
+        <div>
+          <span class="text-[10px] text-slate-400 font-bold">접속 계정</span>
+          <p id="profileModalUserId" class="font-black text-slate-900 text-sm">--</p>
+        </div>
+        <div class="text-right">
+          <span class="text-[10px] text-slate-400 font-bold">누적 촬영</span>
+          <p id="profileModalShotCount" class="font-black text-theme text-sm">0회</p>
+        </div>
+      </div>
+
+      <div class="space-y-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-bold text-slate-700">🎨 앱 전체 UI 테마 색상</label>
+          <span id="profileCurrentThemeName" class="text-[10px] font-black text-theme">로즈 핑크</span>
+        </div>
+        <div class="grid grid-cols-5 gap-2 pt-1" id="profileThemePickerGrid">
+          <button onclick="applyAppTheme('rose')" class="w-7 h-7 rounded-full bg-[#f43f5e] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="로즈 핑크"></button>
+          <button onclick="applyAppTheme('black')" class="w-7 h-7 rounded-full bg-[#0f172a] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="모던 블랙"></button>
+          <button onclick="applyAppTheme('blue')" class="w-7 h-7 rounded-full bg-[#0284c7] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="오션 블루"></button>
+          <button onclick="applyAppTheme('purple')" class="w-7 h-7 rounded-full bg-[#9333ea] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="라벤더 퍼플"></button>
+          <button onclick="applyAppTheme('green')" class="w-7 h-7 rounded-full bg-[#059669] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="포레스트 그린"></button>
+          <button onclick="applyAppTheme('orange')" class="w-7 h-7 rounded-full bg-[#f97316] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="선셋 오렌지"></button>
+          <button onclick="applyAppTheme('yellow')" class="w-7 h-7 rounded-full bg-[#eab308] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="선샤인 옐로우"></button>
+          <button onclick="applyAppTheme('navy')" class="w-7 h-7 rounded-full bg-[#1e1b4b] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="미드나잇 네이비"></button>
+          <button onclick="applyAppTheme('coral')" class="w-7 h-7 rounded-full bg-[#fb7185] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="벚꽃 코랄"></button>
+          <button onclick="applyAppTheme('mint')" class="w-7 h-7 rounded-full bg-[#14b8a6] shadow-xs mx-auto border-2 border-white hover:scale-110 active:scale-95 transition" title="민트 브리즈"></button>
+        </div>
+      </div>
+
+      <div class="pt-1 flex items-center justify-between">
+        <button onclick="openMyGalleryModal(); closeMyProfileModal();" class="text-xs font-bold text-theme underline">내 보관함 열기</button>
+        <button onclick="processLogout(); closeMyProfileModal();" class="text-xs font-bold text-slate-400 hover:text-rose-600">로그아웃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 공유 센터 -->
+  <div id="mainShareModal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4 text-center">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="font-black text-sm text-slate-900 flex items-center">
+          <i data-lucide="share-2" class="w-4 h-4 text-theme mr-1.5"></i> 스튜디오 접속 공유 센터
+        </h3>
+        <button onclick="closeMainShareModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center space-y-2">
+        <div id="homeShareQrBox" class="w-[180px] h-[180px] bg-white p-2 rounded-xl border border-slate-200 shadow-xs flex items-center justify-center"></div>
+        <p class="text-[11px] font-bold text-slate-600">📱 카메라로 비추면 바로 스튜디오가 열려요!</p>
+      </div>
+
+      <div class="space-y-2 pt-1">
+        <button onclick="triggerNativeShareAction()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow active:scale-95 transition">
+          <i data-lucide="send" class="w-3.5 h-3.5 text-rose-400"></i>
+          <span>카카오톡 / AirDrop / 메시지로 전송</span>
+        </button>
+        <button onclick="copyWebAppShareUrl()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 active:scale-95 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>스튜디오 웹 주소 복사하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 인증 (로그인/회원가입/ID찾기/비번재설정) -->
+  <div id="authModal" class="hidden fixed inset-0 z-[75] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <div class="flex space-x-1 bg-slate-100 p-1 rounded-xl text-[11px] font-black">
+          <button onclick="switchAuthTab('login')" id="tabModalLogin" class="px-2.5 py-1 rounded-lg bg-white text-slate-900 shadow-xs">로그인</button>
+          <button onclick="switchAuthTab('register')" id="tabModalRegister" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900">회원가입</button>
+          <button onclick="switchAuthTab('find_id')" id="tabModalFindId" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900">ID찾기</button>
+          <button onclick="switchAuthTab('reset_pw')" id="tabModalResetPw" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900">비번재설정</button>
+        </div>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- 로그인 -->
+      <div id="authFormLogin" class="space-y-3">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">아이디</label>
+          <input type="text" id="loginUserId" placeholder="아이디 입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-theme">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">비밀번호</label>
+          <input type="password" id="loginUserPw" placeholder="비밀번호 입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-theme">
+        </div>
+        <button onclick="processLogin()" class="w-full bg-theme text-white font-black py-3 rounded-xl text-xs shadow-md active:scale-95 transition">로그인</button>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+          <button onclick="switchAuthTab('find_id')" class="hover:underline">아이디 찾기</button>
+          <button onclick="switchAuthTab('reset_pw')" class="hover:underline">비밀번호 재설정</button>
+        </div>
+      </div>
+
+      <!-- 회원가입 -->
+      <div id="authFormRegister" class="hidden space-y-2">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">이름 (실명)</label>
+          <input type="text" id="regUserName" placeholder="실명 입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <div>
+            <label class="text-[10px] font-bold text-slate-500">생년월일 6자리</label>
+            <input type="text" id="regUserDob" maxlength="6" placeholder="YYMMDD" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-500">성별</label>
+            <select id="regUserGender" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+              <option value="M">남성</option>
+              <option value="F">여성</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">아이디 (영문/숫자 4~12자)</label>
+          <div class="flex space-x-1.5 mt-0.5">
+            <input type="text" id="regUserId" placeholder="아이디" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme">
+            <button onclick="checkUserIdDuplicate()" class="bg-slate-800 text-white text-[10px] font-black px-2.5 py-1.5 rounded-xl active:scale-95 shrink-0">중복체크</button>
+          </div>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">비밀번호 (6자 이상, 영문+숫자)</label>
+          <input type="password" id="regUserPw" placeholder="비밀번호" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">비밀번호 확인</label>
+          <input type="password" id="regUserPwConfirm" placeholder="비밀번호 재입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">이메일 주소</label>
+          <input type="email" id="regUserEmail" placeholder="example@email.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <button onclick="processRegister()" class="w-full bg-theme text-white font-black py-2.5 rounded-xl text-xs shadow-md active:scale-95 transition mt-1.5">가입 완료하기</button>
+      </div>
+
+      <!-- 아이디 찾기 -->
+      <div id="authFormFindId" class="hidden space-y-2.5">
+        <p class="text-[11px] text-slate-600 font-bold leading-relaxed">이름, 생년월일, 이메일을 입력하시면 아이디를 확인해 드립니다.</p>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">가입자 이름</label>
+          <input type="text" id="findIdName" placeholder="이름" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">생년월일 6자리</label>
+          <input type="text" id="findIdDob" maxlength="6" placeholder="YYMMDD" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">가입 이메일 주소</label>
+          <input type="email" id="findIdEmail" placeholder="이메일 입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <button onclick="processFindId()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-2.5 rounded-xl text-xs shadow-md active:scale-95 transition mt-2">아이디 확인</button>
+      </div>
+
+      <!-- 비밀번호 직접 재설정 -->
+      <div id="authFormResetPw" class="hidden space-y-2">
+        <p class="text-[11px] text-slate-600 font-bold leading-relaxed">계정 정보 일치 시 원하는 새 비밀번호로 즉시 재설정됩니다.</p>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">아이디</label>
+          <input type="text" id="resetPwUserId" placeholder="아이디" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">가입자 이름</label>
+          <input type="text" id="resetPwName" placeholder="이름" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">생년월일 6자리</label>
+          <input type="text" id="resetPwDob" maxlength="6" placeholder="YYMMDD" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">가입 이메일 주소</label>
+          <input type="email" id="resetPwEmail" placeholder="이메일" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">새 비밀번호 (6자 이상)</label>
+          <input type="password" id="resetPwNew" placeholder="새 비밀번호" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">새 비밀번호 확인</label>
+          <input type="password" id="resetPwNewConfirm" placeholder="새 비밀번호 재입력" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold outline-none focus:border-theme mt-0.5">
+        </div>
+        <button onclick="processResetPasswordDirect()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-2.5 rounded-xl text-xs shadow-md active:scale-95 transition mt-2">새 비밀번호로 즉시 변경</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 4: 마이 갤러리 -->
+  <div id="myGalleryModal" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl w-full max-w-md h-[85vh] shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-100 bg-slate-50 shrink-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-black text-sm text-slate-900 flex items-center">
+              <i data-lucide="sparkles" class="w-4 h-4 text-theme mr-1.5"></i> 내 네컷 아카이브
+            </h3>
+            <p id="memberArchiveStatsText" class="text-[10px] text-slate-500">총 0회 촬영 완료 • 나만의 기록 보관</p>
+          </div>
+          <button onclick="closeMyGalleryModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1 bg-slate-200 p-0.5 rounded-xl text-xs font-bold">
+          <button onclick="switchGalleryTab('history')" id="tabGalleryHistory" class="py-1.5 rounded-lg bg-white text-slate-900 shadow-xs font-black">
+            최근 히스토리 (10)
+          </button>
+          <button onclick="switchGalleryTab('favorites')" id="tabGalleryFavorites" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900">
+            ⭐ 찜한 추억네컷
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 touch-scroll" id="myGalleryGrid"></div>
+    </div>
+  </div>
+
+  <!-- 화면 5: 이용 후기 -->
+  <section id="screenBoard" class="hidden absolute inset-0 z-40 w-full flex flex-col bg-slate-50 overflow-hidden">
+    <div class="max-w-md w-full mx-auto flex flex-col h-full bg-white shadow-xl">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
+        <div class="flex items-center space-x-2">
+          <button onclick="showScreen('screenHome')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-600 active:scale-90">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <h2 class="text-base font-black text-slate-900 flex items-center">
+            <i data-lucide="star" class="w-4 h-4 text-amber-500 mr-1.5"></i> 스튜디오 이용 후기
+          </h2>
+        </div>
+        <div class="flex items-center space-x-1 text-xs">
+          <span id="boardAvgStars" class="text-amber-500 font-bold">⭐⭐⭐⭐⭐</span>
+          <span id="boardAvgScore" class="font-black text-slate-800">5.0</span>
+          <span class="text-slate-400 text-[10px]">(<span id="boardTotalCount">0</span>)</span>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 border-b border-slate-200 shrink-0 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-600">별점을 선택해 주세요</span>
+          <div class="flex items-center space-x-1 text-xl select-none">
+            <button onclick="handleStarClick(1)" id="star1" class="text-amber-500 transition hover:scale-110">★</button>
+            <button onclick="handleStarClick(2)" id="star2" class="text-amber-500 transition hover:scale-110">★</button>
+            <button onclick="handleStarClick(3)" id="star3" class="text-amber-500 transition hover:scale-110">★</button>
+            <button onclick="handleStarClick(4)" id="star4" class="text-amber-500 transition hover:scale-110">★</button>
+            <button onclick="handleStarClick(5)" id="star5" class="text-amber-500 transition hover:scale-110">★</button>
+            <span id="ratingValueText" class="text-xs font-black text-amber-600 ml-1">5.0</span>
+          </div>
+        </div>
+
+        <div class="flex space-x-2">
+          <input type="text" id="boardNickname" placeholder="닉네임 (선택)" maxlength="12" class="w-28 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-theme">
+          <input type="text" id="boardContent" placeholder="스튜디오 촬영 소감을 남겨주세요" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-theme">
+          <button onclick="submitBoardPost()" id="btnSubmitBoard" class="bg-theme hover:bg-theme text-white font-bold px-4 py-2 rounded-xl text-xs active:scale-95 transition shrink-0 shadow-xs">
+            등록
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-2.5 touch-scroll" id="boardListArea"></div>
+    </div>
+  </section>
+
+  <!-- 모달 5: 고객소리함 -->
+  <div id="customerBotModal" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm h-[80vh] max-h-[580px] shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-indigo-50 shrink-0">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-black text-sm text-slate-900">고객소리함 접수처</h3>
+            <p class="text-[9px] text-slate-500">문의 & 기능 건의사항 접수</p>
+          </div>
+        </div>
+        <button onclick="closeCustomerBotModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div id="chatMessagesArea" class="flex-1 p-4 overflow-y-auto space-y-3 touch-scroll text-xs">
+        <div class="flex items-start space-x-2">
+          <div class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 text-[10px] font-black">AI</div>
+          <div class="chat-bubble-ai p-3 max-w-[85%] leading-relaxed text-slate-800">
+            안녕하세요! 스튜디오 이용 중 불편하셨던 점이나 건의사항을 남겨주시면 개발팀에 즉시 전달됩니다. 😊
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 shrink-0 space-y-2">
+        <input type="email" id="botContactEmail" placeholder="답변받으실 이메일 (선택사항)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-[11px] outline-none focus:border-indigo-500">
+        <div class="flex space-x-2">
+          <input type="text" id="botChatInput" placeholder="의견을 입력해 주세요" onkeydown="if(event.key==='Enter') sendCustomerBotMessage()" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-indigo-500">
+          <button onclick="sendCustomerBotMessage()" id="btnSendBot" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-xl text-xs active:scale-95 transition shrink-0 shadow-xs">
+            전송
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 비디오 팝업 모달 -->
+  <div id="videoResultModal" class="hidden absolute inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl p-4 sm:p-5 max-w-md w-full shadow-2xl flex flex-col items-center space-y-3">
+      <div class="flex items-center justify-between w-full border-b border-slate-100 pb-2">
+        <h3 class="font-black text-sm text-slate-900 flex items-center" id="videoModalTitle">
+          <i data-lucide="video" class="w-4 h-4 text-theme mr-1"></i> 모션컷 렌더링 완료 (15Mbps)
+        </h3>
+        <button onclick="closeVideoResultModal()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="w-full h-[65vh] max-h-[580px] bg-black rounded-2xl overflow-hidden flex items-center justify-center shadow-inner">
+        <video id="videoResultPlayer" autoplay loop muted playsinline controls class="w-full h-full object-contain"></video>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 w-full pt-1">
+        <button onclick="downloadCurrentVideoFile()" class="bg-slate-900 hover:bg-slate-800 text-white font-black py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow active:scale-95 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>비디오 저장</span>
+        </button>
+        <button onclick="shareCurrentVideoFile()" class="bg-theme hover:bg-theme text-white font-black py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow active:scale-95 transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+          <span>공유</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 화면 6: QR 뷰어 이동 안내 화면 -->
+  <section id="screenResult" class="hidden absolute inset-0 z-50 w-full flex flex-col items-center justify-center px-4 bg-slate-50 text-center overflow-y-auto">
+    <div class="bg-white border border-slate-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center my-auto">
+      <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1.5">
+        <i data-lucide="check" class="w-5 h-5"></i>
+      </div>
+      <h2 class="text-lg font-black text-slate-900 mb-1">디지털 뷰어 QR 생성 완료!</h2>
+
+      <div class="bg-emerald-50/90 border-2 border-emerald-300 rounded-2xl p-4 my-2.5 text-left w-full shadow-sm">
+        <p class="text-xs font-black text-emerald-700 mb-2 flex items-center">
+          <i data-lucide="smartphone" class="w-4 h-4 mr-1"></i> 스마트폰으로 디지털 미디어 저장
         </p>
-      </section>
+        <ol class="text-xs text-slate-800 space-y-1.5 font-bold pl-4 list-decimal leading-relaxed">
+          <li>스마트폰 기본 카메라로 <b>아래 QR코드 스캔</b></li>
+          <li><b>Photoist 전용 디지털 뷰어</b>로 접속</li>
+          <li><b>4x 타임랩스, 부메랑 루프, 모션컷, 원본 사진</b>을 즉시 감상 및 다운로드!</li>
+        </ol>
+      </div>
 
-      <section class="pixx-dark-card">
-        <div class="pixx-dark-viewer">
-          <img id="pixxJpgView" src="" alt="IMAGE">
-          <video id="pixxMovieView" preload="auto" loop autoplay muted playsinline>
-            브라우저가 동영상을 지원하지 않습니다.
-          </video>
-          <video id="pixxTimelapseView" preload="auto" loop autoplay muted playsinline>
-            브라우저가 동영상을 지원하지 않습니다.
-          </video>
-          <video id="pixxFramedView" preload="auto" loop autoplay muted playsinline>
-            브라우저가 동영상을 지원하지 않습니다.
-          </video>
-        </div>
+      <div class="p-2 bg-white border border-slate-200 rounded-2xl mb-3 shadow-xs">
+        <div id="qrcodeArea" class="flex items-center justify-center w-[160px] h-[160px] mx-auto"></div>
+      </div>
 
-        <div class="pixx-dark-action-stack" id="pixxDeviceActionStack">
-          <button type="button" class="pixx-dark-btn primary" onclick="togglePixxMediaView('photo')">
-            <span class="btn-title">사진 보기</span>
-            <span class="btn-sub">정지 사진</span>
-          </button>
-          <button type="button" class="pixx-dark-btn highlight" onclick="togglePixxMediaView('loop')">
-            <span class="btn-title">부메랑 보기</span>
-            <span class="btn-sub">2.0배속 왕복</span>
-          </button>
-          <button type="button" class="pixx-dark-btn highlight" onclick="togglePixxMediaView('timelapse')">
-            <span class="btn-title">타임랩스</span>
-            <span class="btn-sub">3.0배속 비하인드</span>
-          </button>
-        </div>
+      <div class="w-full mb-2">
+        <button onclick="returnToEditor()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow active:scale-95 transition">
+          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+          <span>✏️ 다시 편집 화면으로 돌아가기</span>
+        </button>
+      </div>
 
-        <div class="pixx-dark-download-grid" id="pixxDeviceDownloadGrid">
-          <button type="button" class="pixx-dark-btn" onclick="downloadPixxMediaItem('timelapse')">
-            <span class="btn-title">타임 랩스</span>
-            <span class="btn-sub">3.0배속 전과정 저장</span>
-          </button>
-          <button type="button" class="pixx-dark-btn" onclick="downloadPixxMediaItem('loop')">
-            <span class="btn-title">반복 영상</span>
-            <span class="btn-sub">2.0배속 부메랑 저장</span>
-          </button>
-          <button type="button" class="pixx-dark-btn" onclick="downloadPixxMediaItem('videoFrame')">
-            <span class="btn-title">사진 영상</span>
-            <span class="btn-sub">프레임 합성본 저장</span>
-          </button>
-          <button type="button" class="pixx-dark-btn" onclick="downloadPixxMediaItem('photo')">
-            <span class="btn-title">촬영 사진</span>
-            <span class="btn-sub">사진 파일 (+QR)</span>
-          </button>
-        </div>
-
-        <!-- 🌟 스마트폰 QR 스캔 접속 시 나타나는 심플 전용 다운로드 버튼 -->
-        <div id="pixxPhoneDownloadArea" class="hidden pt-3 mt-3 border-t border-slate-800">
-          <button type="button" onclick="downloadPixxMediaItem('photo')" class="w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30 transition">
-            <i data-lucide="download" class="w-4 h-4"></i>
-            <span>고화질 완성 사진 다운로드</span>
-          </button>
-        </div>
-
-        <div class="pt-3 mt-3 border-t border-slate-800" id="pixxReturnBtnWrapper">
-          <button type="button" onclick="returnFromPixxToEditor()" class="w-full py-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-            <i data-lucide="edit-3" class="w-3.5 h-3.5 text-rose-400"></i>
-            <span>포토이스트로 돌아가서 다시 편집하기</span>
-          </button>
-        </div>
-      </section>
-
-      <section class="pixx-dark-thanks">
-        <div>Photoist Pro Studio를 이용해 주셔서 감사합니다.</div>
-      </section>
-    </main>
+      <div class="pt-2 border-t border-slate-100 w-full flex items-center justify-between text-[11px] text-slate-400">
+        <span>자동 초기화</span>
+        <span id="resetTimerText" class="font-black text-theme">120초</span>
+      </div>
+      <button onclick="resetApp()" class="mt-2 w-full bg-slate-100 text-slate-600 font-bold py-2 rounded-xl text-xs">처음 화면으로 복귀</button>
+    </div>
   </section>
 
-  <!-- ========================================== -->
-  <!-- [모달 0] v1.4 신규 업데이트 안내 자동 팝업 -->
-  <!-- ========================================== -->
-  <div id="updateNoticeModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 border border-slate-200 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="text-center space-y-1">
-        <span class="px-2.5 py-0.5 bg-rose-100 text-rose-600 rounded-full text-[10px] font-black uppercase">Major Update</span>
-        <h3 class="text-base font-black">Photoist Pro v1.4 업데이트</h3>
-        <p class="text-xs text-slate-500">더 편리하고 직관적인 기능들이 적용되었습니다.</p>
-      </div>
-
-      <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2 text-xs text-slate-700">
-        <div class="flex items-start gap-2">
-          <span class="text-rose-500 font-bold">✓</span>
-          <span><strong>1×4, 1×5 2줄 복제 인화(1+1) 모드</strong>: 실물 네컷 규격 나란히 출력 지원</span>
-        </div>
-        <div class="flex items-start gap-2">
-          <span class="text-rose-500 font-bold">✓</span>
-          <span><strong>스마트폰 QR 사진 직결 다운로드</strong>: 스캔 즉시 사진 원본 100% 저장</span>
-        </div>
-        <div class="flex items-start gap-2">
-          <span class="text-rose-500 font-bold">✓</span>
-          <span><strong>8초 전체 시간 기반 2.0배속 부메랑</strong>: 여유로운 길이감의 모션 비디오</span>
-        </div>
-        <div class="flex items-start gap-2">
-          <span class="text-rose-500 font-bold">✓</span>
-          <span><strong>2×1×2 비대칭 지그재그 레이아웃</strong>: 60:40 교차 감성 화보 프레임</span>
-        </div>
-        <div class="flex items-start gap-2">
-          <span class="text-rose-500 font-bold">✓</span>
-          <span><strong>후기 목록 열람 센터 신설</strong>: 다른 사람들의 후기 보기 및 등록</span>
-        </div>
-      </div>
-
-      <button type="button" onclick="closeUpdateNoticeModal()" class="w-full bg-slate-900 hover:bg-black text-white font-black py-3 rounded-xl text-xs transition shadow-sm">
-        시작하기
-      </button>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- [모달 1] 롱프레스 5초 관리자 설정 모드  -->
-  <!-- ========================================== -->
-  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 border border-slate-200 w-full max-w-lg rounded-3xl p-6 space-y-4 shadow-2xl max-h-[90dvh] flex flex-col">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
-        <h3 class="text-base font-black flex items-center gap-2">
-          <i data-lucide="shield-check" class="w-5 h-5 text-rose-600"></i>
-          <span>Photoist Pro 관리자 센터</span>
-        </h3>
-        <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-700 p-1">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div id="adminAuthGate" class="space-y-3 py-4 text-center">
-        <p class="text-xs text-slate-500 font-bold">관리자 4자리 암호를 입력해 주세요.</p>
-        <input type="password" id="adminPwInput" maxlength="4" placeholder="••••" class="text-center font-mono text-2xl tracking-widest bg-slate-50 w-36 mx-auto py-2.5 rounded-xl border border-slate-300 outline-none focus:border-rose-500">
-        <div>
-          <button type="button" onclick="submitAdminPassword()" class="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs px-6 py-2.5 rounded-xl transition shadow-xs">
-            관리자 승인
-          </button>
-        </div>
-      </div>
-
-      <div id="adminDashboardPanel" class="hidden flex-1 overflow-y-auto no-scrollbar space-y-4">
-        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-black">📢 메인 홈 공지사항 관리</span>
-            <label class="flex items-center gap-1.5 text-xs text-slate-600 font-bold cursor-pointer">
-              <input type="checkbox" id="adminNoticeToggle" class="w-3.5 h-3.5 accent-rose-600 rounded">
-              <span>공지 노출</span>
-            </label>
-          </div>
-          <textarea id="adminNoticeContentInput" rows="2" placeholder="메인 화면 상단에 띄울 공지 문구를 입력하세요" class="w-full bg-white text-xs p-2.5 rounded-xl border border-slate-200 outline-none focus:border-rose-500"></textarea>
-          <button type="button" onclick="saveAdminNotice()" class="w-full bg-slate-900 hover:bg-black text-white font-bold text-xs py-2 rounded-xl transition">
-            공지사항 저장 및 즉시 반영
-          </button>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-black">⭐ 사용자 후기 관리 (<span id="adminReviewCount">0</span>개)</span>
-            <button type="button" onclick="refreshAdminReviewList()" class="text-[11px] text-rose-600 font-bold hover:underline">새로고침</button>
-          </div>
-          <div id="adminReviewsList" class="space-y-2 max-h-56 overflow-y-auto no-scrollbar p-1"></div>
-        </div>
+  <!-- 앨범 수집 모달 -->
+  <div id="galleryCollectModal" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-5 max-w-xs w-full shadow-2xl text-center space-y-4">
+      <div class="w-10 h-10 bg-theme-light text-theme rounded-full flex items-center justify-center mx-auto"><i data-lucide="image-plus" class="w-5 h-5"></i></div>
+      <div><h3 class="font-black text-base text-slate-900" id="collectModalTitle">사진 수집 중</h3><p class="text-xs text-slate-500 mt-1">지정한 컷 수가 채워지면 바로 배치 화면으로 이동합니다</p></div>
+      <div id="collectThumbGrid" class="flex justify-center space-x-2 py-1"></div>
+      <div class="space-y-2 pt-2">
+        <button onclick="triggerGalleryUpload()" class="w-full bg-theme text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 shadow active:scale-95 transition"><i data-lucide="camera" class="w-4 h-4"></i><span>➕ 다음 사진 선택하기</span></button>
+        <button onclick="cancelGalleryCollect()" class="w-full bg-slate-100 text-slate-600 font-bold py-2 rounded-xl text-xs">취소하고 홈으로</button>
       </div>
     </div>
   </div>
 
-  <!-- ========================================== -->
-  <!-- [모달 2] 이용 후기 목록 열람 센터 -->
-  <!-- ========================================== -->
-  <div id="publicReviewsModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 border border-slate-200 w-full max-w-md rounded-3xl p-6 space-y-4 shadow-2xl max-h-[85dvh] flex flex-col">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
-        <div>
-          <h3 class="text-base font-black flex items-center gap-1.5">
-            <i data-lucide="star" class="w-4 h-4 fill-amber-400 text-amber-400"></i>
-            <span>스튜디오 이용 후기</span>
-          </h3>
-          <p class="text-[11px] text-slate-500">실제 이용 고객님들의 솔직한 후기입니다.</p>
+  <!-- 관리자 대시보드 모달 -->
+  <div id="adminDashboardModal" class="hidden fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white w-full max-w-2xl h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="flex items-center space-x-2">
+          <span class="w-3 h-3 rounded-full bg-theme"></span>
+          <h2 class="text-base font-black text-slate-900">관리자 설정 센터</h2>
         </div>
-        <button type="button" onclick="closePublicReviewsModal()" class="text-slate-400 hover:text-slate-700 p-1">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <button onclick="closeAdminDashboard()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
-      <div class="bg-amber-50/70 border border-amber-200/60 rounded-2xl p-3.5 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2">
-          <span class="text-2xl font-black text-amber-500" id="summaryAverageScore">4.9</span>
-          <div class="text-[11px] text-amber-900 font-bold leading-tight">
-            <div>전체 평점</div>
-            <div class="text-amber-600/80 font-normal">총 <span id="summaryTotalReviews">0</span>개 리뷰</div>
-          </div>
-        </div>
-        <button type="button" onclick="openReviewWriteModal()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs transition shadow-xs flex items-center gap-1">
-          <i data-lucide="edit-2" class="w-3 h-3"></i>
-          <span>후기 작성하기</span>
-        </button>
+      <div class="flex border-b border-slate-200 bg-white shrink-0 text-xs font-bold">
+        <button onclick="switchAdminTab('stats')" id="tabBtnStats" class="flex-1 py-3 border-b-2 border-theme text-theme font-black">📊 방문 통계</button>
+        <button onclick="switchAdminTab('theme')" id="tabBtnTheme" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">🎨 UI 테마</button>
+        <button onclick="switchAdminTab('notices')" id="tabBtnNotices" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">📢 공지 관리</button>
+        <button onclick="switchAdminTab('reviews')" id="tabBtnReviews" class="flex-1 py-3 border-b-2 border-transparent text-slate-400">💬 후기 관리</button>
       </div>
 
-      <div id="publicReviewsList" class="flex-1 overflow-y-auto no-scrollbar space-y-2.5 p-1 min-h-[160px]"></div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- [모달 3] 0.5점 단위 별점 후기 작성 팝업 -->
-  <!-- ========================================== -->
-  <div id="reviewWriteModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 border border-slate-200 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-black flex items-center gap-1.5">
-          <i data-lucide="star" class="w-4 h-4 fill-amber-400 text-amber-400"></i>
-          <span>후기 작성</span>
-        </h3>
-        <button type="button" onclick="closeReviewWriteModal()" class="text-slate-400 hover:text-slate-700 p-1">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div class="space-y-3">
-        <div class="text-center space-y-1.5 py-1">
-          <div class="star-rating-widget" id="starRatingBox"></div>
-          <div class="text-xs font-black text-amber-500">
-            <span id="starRatingValueText">5.0</span>점 / 5.0점
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 touch-scroll bg-slate-50 text-slate-800">
+        <div id="adminTabStats" class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs"><span class="text-[10px] font-bold text-slate-400">오늘 방문</span><p id="dashToday" class="text-xl font-black text-theme mt-1">--</p></div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs"><span class="text-[10px] font-bold text-slate-400">이번 주 방문</span><p id="dashWeek" class="text-xl font-black text-slate-800 mt-1">--</p></div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs"><span class="text-[10px] font-bold text-slate-400">이번 달 방문</span><p id="dashMonth" class="text-xl font-black text-slate-800 mt-1">--</p></div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs"><span class="text-[10px] font-bold text-slate-400">총 누적 방문</span><p id="dashTotal" class="text-xl font-black text-indigo-600 mt-1">--</p></div>
           </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">작성자 닉네임</label>
-          <input type="text" id="reviewAuthorInput" placeholder="닉네임 (예: 포토러버)" maxlength="12" class="w-full bg-slate-50 text-xs px-3 py-2.5 rounded-xl border border-slate-200 outline-none focus:border-rose-500 font-medium">
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">후기 내용</label>
-          <textarea id="reviewTextInput" rows="3" placeholder="스튜디오 이용 경험이나 사진 퀄리티에 대한 솔직한 후기를 남겨주세요!" class="w-full bg-slate-50 text-xs p-3 rounded-xl border border-slate-200 outline-none focus:border-rose-500 font-medium"></textarea>
-        </div>
-
-        <button type="button" onclick="submitUserReview()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-3 rounded-xl text-xs transition shadow-sm">
-          후기 등록하기
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- [모달 4] 톱니바퀴 설정 센터 -->
-  <!-- ========================================== -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 border border-slate-200 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-black flex items-center gap-1.5">
-          <i data-lucide="settings" class="w-4 h-4 text-slate-700"></i>
-          <span>환경 설정 및 버전 정보</span>
-        </h3>
-        <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 p-1">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-black text-slate-800 mb-2">화면 색상 테마</label>
-          <div class="grid grid-cols-3 gap-1.5">
-            <button type="button" onclick="applyThemeMode('white', this)" class="theme-mode-btn py-2 text-xs font-black rounded-xl border border-slate-900 bg-slate-900 text-white shadow-xs">클린 화이트</button>
-            <button type="button" onclick="applyThemeMode('matte', this)" class="theme-mode-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-100 text-slate-700">매트 블랙</button>
-            <button type="button" onclick="applyThemeMode('slate', this)" class="theme-mode-btn py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-100 text-slate-700">딥 슬레이트</button>
-          </div>
-        </div>
-
-        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1 text-xs">
-          <div class="flex items-center justify-between font-bold text-slate-700">
-            <span>프로그램 버전</span>
-            <span class="text-rose-600 font-black">Photoist Pro v1.4</span>
-          </div>
-          <div class="flex items-center justify-between text-slate-500 text-[11px]">
-            <span>최종 업데이트</span>
-            <span class="font-mono">2026.10.07</span>
-          </div>
-          <div class="flex items-center justify-between text-slate-500 text-[11px] pt-1 border-t border-slate-200/60">
-            <span>고객센터 문의</span>
-            <a href="mailto:knsupolo@gmail.com" class="text-slate-700 font-bold hover:underline">knsupolo@gmail.com</a>
-          </div>
-        </div>
-
-        <div class="space-y-1.5">
-          <label class="block text-xs font-black text-slate-800">업그레이드 예정 안내 (Roadmap)</label>
-          <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 space-y-1">
-            <div class="flex items-center gap-1.5 font-bold">
-              <span class="px-1.5 py-0.2 bg-indigo-200 text-indigo-800 rounded text-[9px]">Coming Soon</span>
-              <span>한 컷 다시 찍기 (눈감음 방지 1회 재촬영 찬스)</span>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <h4 class="text-xs font-bold text-slate-700 mb-2"><i data-lucide="smartphone" class="w-3.5 h-3.5 mr-1 text-theme inline"></i> 기기별 분포</h4>
+              <div class="h-44 w-full flex justify-center"><canvas id="chartDevice"></canvas></div>
             </div>
-            <div class="flex items-center gap-1.5 font-bold">
-              <span class="px-1.5 py-0.2 bg-indigo-200 text-indigo-800 rounded text-[9px]">Coming Soon</span>
-              <span>움직이는 GIF(움짤) 원터치 다운로드 옵션</span>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <h4 class="text-xs font-bold text-slate-700 mb-2"><i data-lucide="map-pin" class="w-3.5 h-3.5 mr-1 text-theme inline"></i> 접속 지역 분포</h4>
+              <div id="adminLocationStatsList" class="space-y-1.5 max-h-44 overflow-y-auto text-xs pt-1 no-scrollbar"></div>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <h4 class="text-xs font-bold text-slate-700 mb-2"><i data-lucide="clock" class="w-3.5 h-3.5 mr-1 text-theme inline"></i> 시간대별 추이</h4>
+            <div class="h-40 w-full"><canvas id="chartHourly"></canvas></div>
+          </div>
+        </div>
+
+        <div id="adminTabTheme" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-slate-700">전체 UI 메인 테마 색상 (10종)</h4>
+              <span id="currentThemeLabel" class="text-[11px] font-bold text-theme">현재 테마</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+              <button onclick="applyAppTheme('rose')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-rose-50"><span class="w-4 h-4 rounded-full bg-rose-600 shrink-0"></span><span class="text-xs font-bold text-slate-800">로즈 핑크</span></button>
+              <button onclick="applyAppTheme('black')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-slate-50"><span class="w-4 h-4 rounded-full bg-slate-900 shrink-0"></span><span class="text-xs font-bold text-slate-800">모던 블랙</span></button>
+              <button onclick="applyAppTheme('blue')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-sky-50"><span class="w-4 h-4 rounded-full bg-sky-600 shrink-0"></span><span class="text-xs font-bold text-slate-800">오션 블루</span></button>
+              <button onclick="applyAppTheme('purple')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-violet-50"><span class="w-4 h-4 rounded-full bg-purple-600 shrink-0"></span><span class="text-xs font-bold text-slate-800">라벤더 퍼플</span></button>
+              <button onclick="applyAppTheme('green')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-emerald-50"><span class="w-4 h-4 rounded-full bg-emerald-600 shrink-0"></span><span class="text-xs font-bold text-slate-800">포레스트 그린</span></button>
+              <button onclick="applyAppTheme('orange')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-orange-50"><span class="w-4 h-4 rounded-full bg-orange-500 shrink-0"></span><span class="text-xs font-bold text-slate-800">선셋 오렌지</span></button>
+              <button onclick="applyAppTheme('yellow')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-amber-50"><span class="w-4 h-4 rounded-full bg-amber-500 shrink-0"></span><span class="text-xs font-bold text-slate-800">선샤인 옐로우</span></button>
+              <button onclick="applyAppTheme('navy')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-indigo-50"><span class="w-4 h-4 rounded-full bg-indigo-900 shrink-0"></span><span class="text-xs font-bold text-slate-800">미드나잇 네이비</span></button>
+              <button onclick="applyAppTheme('coral')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-red-50"><span class="w-4 h-4 rounded-full bg-red-400 shrink-0"></span><span class="text-xs font-bold text-slate-800">벚꽃 코랄</span></button>
+              <button onclick="applyAppTheme('mint')" class="theme-choice-btn p-2.5 rounded-xl border border-slate-200 flex items-center space-x-2 bg-teal-50"><span class="w-4 h-4 rounded-full bg-teal-500 shrink-0"></span><span class="text-xs font-bold text-slate-800">민트 브리즈</span></button>
             </div>
           </div>
         </div>
+
+        <div id="adminTabNotices" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div class="flex justify-between items-center"><h4 class="text-xs font-bold text-slate-700">공지사항 관리</h4><button onclick="writeAdminNotice()" class="bg-theme text-white text-xs font-bold px-3 py-1.5 rounded-lg">+ 새 공지 등록</button></div>
+            <div id="adminNoticeManageList" class="space-y-2 pt-2"></div>
+          </div>
+        </div>
+
+        <div id="adminTabReviews" class="hidden space-y-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div class="flex justify-between items-center"><h4 class="text-xs font-bold text-slate-700">후기 관리</h4><button onclick="fetchCloudBoardPosts()" class="text-xs text-indigo-600 font-bold">새로고침</button></div>
+            <div id="adminReviewManageList" class="space-y-2 pt-2"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Lucide Icons & App Script Entry -->
+  <canvas id="hiddenSnapCanvas" class="hidden"></canvas>
   <script src="app.js"></script>
 </body>
 </html>
