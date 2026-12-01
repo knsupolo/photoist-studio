@@ -432,12 +432,12 @@ async function processLogin() {
   const pw = pwInput ? pwInput.value : '';
   if (!id || !pw) { alert("아이디와 비밀번호를 입력해주세요."); return; }
 
-  if (id === 'knsupolo' && pw === '12345678') {
+  if (id === 'knsupolo' && pw === '0000') {
     appState.isAdmin = true;
     const adminUser = {
       name: "최고관리자",
       userId: 'knsupolo',
-      dob: '830413',
+      dob: '000000',
       gender: 'M',
       email: 'admin@chueok.com',
       isAdmin: true,
@@ -3588,7 +3588,7 @@ function promptAdminMode(e) {
   }
 
   const pw = prompt("관리자 비밀번호를 입력하세요:");
-  if (pw === "12345678" || pw === "0724" || pw === "1234") {
+  if (pw === "0000") {
     appState.isAdmin = true;
     openAdminDashboard();
   } else if (pw !== null) {
