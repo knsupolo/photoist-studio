@@ -14,6 +14,7 @@
   <!-- 첫 화면 입장 비밀번호 잠금 (app.js보다 먼저) -->
   <script>
     window.LOCK_CONFIG = {
+      sso: 'photo',   // 12-31 가족 앱과 같은 비밀번호로 열기 (fam-sso.js)
       appName: '포토이스트 스튜디오',
       emoji: '🖼️',
       accent: '#e11d48',
@@ -33,7 +34,8 @@
       }
     };
   </script>
-  <script src="lock.js"></script>
+  <script src="fam-sso.js?v=1.0"></script>
+  <script src="lock.js?v=1.1"></script>
   <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

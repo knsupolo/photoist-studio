@@ -1,6 +1,6 @@
 /**
  * ============================================================
- *  lock.js — 기존 앱용 "현관 잠금" 부품  v1.0 (2026-11-28)
+ *  lock.js — 기존 앱용 "현관 잠금" 부품  v1.1 (2026-12-31: LOCK_CONFIG.sso가 있으면 가족 앱과 같은 비밀번호로 열림)
  *  쓰는 앱: mindlog, photobooth, photoist-studio (같은 파일을 앱마다 복사)
  * ============================================================
  *
@@ -46,6 +46,7 @@
     memberToken: function () { return ''; },
     onMemberExpired: function () {},
     timeoutMs: 90000,          // 서버 응답 최대 대기 (사진·영상 업로드 고려 90초)
+    sso: '',                   // 12-31 가족 앱과 같은 비밀번호로 열기: 가족앱 서버에 알린 이 앱 이름 (fam-sso.js 필요)
   }, window.LOCK_CONFIG || {});
 
   var ADMIN_KEY = CFG.storageKey + '_admin';   // 관리자 입장권은 창을 닫으면 사라지는 곳(sessionStorage)에
@@ -263,7 +264,7 @@
       html += '<p class="lk-title" id="lkTitle">' + (isSetup ? name + ' 비밀번호 만들기' : name) + '</p>' +
         '<p class="lk-sub">' + (isSetup
           ? '처음 한 번만 정하면 됩니다. ' + MIN_PW + '자 이상, 다른 곳에서 쓰지 않는 비밀번호로 정해 주세요.'
-          : '비밀번호를 입력해야 들어갈 수 있어요.') + '</p>' +
+          : useSso() ? '가족 앱과 같은 비밀번호를 넣어 주세요.' : '비밀번호를 입력해야 들어갈 수 있어요.') + '</p>' +
         '<form id="lkForm" novalidate>' +
         pwField('lkPw', isSetup ? '새 비밀번호' : '비밀번호', isSetup ? 'new-password' : 'current-password') +
         (isSetup ? pwField('lkPw2', '새 비밀번호 한 번 더', 'new-password') : '') +
@@ -273,7 +274,7 @@
         '</form>' +
         '<p class="lk-help">' + (isSetup
           ? '비밀번호는 알아볼 수 없게 바꿔서 서버에만 저장돼요.'
-          : '비밀번호를 잊었다면 Apps Script 편집기에서 비밀번호 초기화 함수를 실행하세요.') + '</p>';
+          : useSso() ? esc(window.FamSSO.HELP) : '비밀번호를 잊었다면 Apps Script 편집기에서 비밀번호 초기화 함수를 실행하세요.') + '</p>';
     }
     html += '</div>';
     root.innerHTML = html;
@@ -337,6 +338,13 @@
     if (label) b.textContent = label;
   }
 
+  // 12-31 가족 앱과 같은 비밀번호: 가족앱 서버 통행증 → 이 앱 서버 입장권
+  function useSso() { return !!(CFG.sso && window.FamSSO); }
+  function ssoEnter(tickets) {
+    if (!tickets || !tickets[CFG.sso]) return Promise.reject(new Error('비밀번호를 확인하지 못했어요.'));
+    return api('AUTH_SSO', { ticket: tickets[CFG.sso] });
+  }
+
   function submitLock(mode) {
     if (state.busy) return; // 두 번 누름 방지
     var pw = val('lkPw');
@@ -350,7 +358,9 @@
     setErr('lkErr', '');
     setBusy('lkSubmit', true, '확인 중…');
 
-    var req = mode === 'setup' ? api('AUTH_SETUP', { newPassword: pw }) : api('AUTH_LOGIN', { password: pw });
+    var req = useSso() && mode !== 'setup'
+      ? window.FamSSO.withPassword(CFG.sso, pw, remember).then(ssoEnter)
+      : mode === 'setup' ? api('AUTH_SETUP', { newPassword: pw }) : api('AUTH_LOGIN', { password: pw });
     req.then(function (data) {
       saveToken(data.token, remember);
       unlocked();
@@ -382,7 +392,7 @@
         var isSetup = !st.hasAdmin;
         var m = showModal('<div class="lk-emoji">🛡️</div>' +
           '<p class="lk-title">' + (isSetup ? '관리자 비밀번호 만들기' : '관리자 확인') + '</p>' +
-          '<p class="lk-sub">' + (isSetup ? '입장 비밀번호와 다른 비밀번호로 정해 주세요. 관리자만 알아야 해요.' : '관리자 비밀번호를 입력해 주세요.') + '</p>' +
+          '<p class="lk-sub">' + (isSetup ? '앱을 열 때 넣는 비밀번호와 다른 비밀번호로 정해 주세요. 관리자만 알아야 해요.' : '관리자 비밀번호를 입력해 주세요.') + '</p>' +
           '<form id="lkAdminForm" novalidate>' +
           pwField('lkAPw', isSetup ? '새 관리자 비밀번호' : '관리자 비밀번호', isSetup ? 'new-password' : 'current-password') +
           (isSetup ? pwField('lkAPw2', '한 번 더', 'new-password') : '') +
@@ -426,20 +436,23 @@
   function openSettings() {
     var m = showModal('<div class="lk-emoji">⚙️</div><p class="lk-title">잠금 설정</p>' +
       '<p class="lk-sub">' + esc(CFG.appName) + '의 비밀번호를 관리합니다.</p>' +
-      '<button class="lk-btn" type="button" id="lkSChange">입장 비밀번호 바꾸기</button>' +
+      (useSso()
+        ? '<p class="lk-sub" style="text-align:left">🔑 이 앱은 가족 앱과 같은 <b>비밀번호</b>로 열려요. ' + esc(window.FamSSO.HELP) + '</p>'
+        : '<button class="lk-btn" type="button" id="lkSChange">비밀번호 바꾸기</button>') +
       (CFG.hasAdmin ? '<button class="lk-btn2" type="button" id="lkSAdmin">관리자 비밀번호 바꾸기</button>' : '') +
       '<button class="lk-btn2" type="button" id="lkSLock">이 기기 잠그기 (로그아웃)</button>' +
       '<button class="lk-btn2" type="button" id="lkSClose">닫기</button>');
     m.querySelector('#lkSClose').addEventListener('click', closeModal);
     m.querySelector('#lkSLock').addEventListener('click', logout);
-    m.querySelector('#lkSChange').addEventListener('click', function () { changeForm(false); });
+    var c = m.querySelector('#lkSChange');
+    if (c) c.addEventListener('click', function () { changeForm(false); });
     var a = m.querySelector('#lkSAdmin');
     if (a) a.addEventListener('click', function () { changeForm(true); });
   }
 
   function changeForm(isAdmin) {
     var m = showModal('<div class="lk-emoji">' + (isAdmin ? '🛡️' : '🔑') + '</div>' +
-      '<p class="lk-title">' + (isAdmin ? '관리자 비밀번호 바꾸기' : '입장 비밀번호 바꾸기') + '</p>' +
+      '<p class="lk-title">' + (isAdmin ? '관리자 비밀번호 바꾸기' : '비밀번호 바꾸기') + '</p>' +
       '<p class="lk-sub">' + (isAdmin ? '바꾸면 다른 기기의 관리자 로그인이 풀립니다.' : '바꾸면 다른 기기는 모두 다시 비밀번호를 입력해야 해요.') + '</p>' +
       '<form id="lkCForm" novalidate>' +
       pwField('lkCPw', '지금 비밀번호', 'current-password') +
@@ -503,6 +516,12 @@
     }
     state.lockedAtLoad = true;
     showLock('loading');
+    if (useSso()) {   // 12-31 이 기기에서 다른 가족 앱에 들어와 있으면 비밀번호 없이 열기
+      window.FamSSO.silent(CFG.sso).then(function (tk) { return tk ? ssoEnter(tk) : null; })
+        .then(function (data) { if (data && data.token) { saveToken(data.token, true); unlocked(); } else showLock('login'); })
+        .catch(function () { showLock('login'); });
+      return;
+    }
     api('AUTH_STATUS').then(function (st) {
       showLock(st.hasPassword ? 'login' : 'setup');
     }).catch(function (err) {
